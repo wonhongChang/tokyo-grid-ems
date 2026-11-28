@@ -1,5 +1,7 @@
 export const briefCopy = {
   ko: {
+    noPriority:'공개 예측의 오차나 예측구간 이탈에서 우선 점검할 사항은 없습니다.', issueHistory:'예측 수정 이력 살펴보기',
+    revisionNote:(n:number)=>`공개 예측과 사후 재계산의 차이가 점검 기준에 해당한 시각은 ${n}개입니다. 예측이 실제로 어떻게 바뀌었는지 조사할 때는 당시 발행본을 확인하세요.`,
     insufficient:'하루 전체의 정확도는 비교할 수 없습니다.', checkPairs:'공개 예측과 실측이 같은 대상시간에 짝을 이루는지 먼저 확인하세요.',
     title:'하루 전력 수요와 예측', peak:'실측 최고 수요', champion:'Champion 예측', tepco:'TEPCO 예측', actual:'실측 수요',
     mae:'평균 절대오차', largest:'가장 큰 예측 오차', over:'과대예측', under:'과소예측', exact:'실측과 일치',
@@ -14,9 +16,11 @@ export const briefCopy = {
     insights:'날짜별 분석', fullScope:'일간 사후 비교', first:'동률은 이른 시각 기준', publishedWins:'Champion 우위', utilityWins:'TEPCO 우위', close:'비슷함', mixed:'지표 혼재',
   },
   ja: {
+    noPriority:'公表予測の誤差や予測区間からの外れについて、優先して確認する点はありません。', issueHistory:'予測の更新履歴を調べるには',
+    revisionNote:(n:number)=>`公表予測と事後の再計算値との差が確認基準に達した時間は、計${n}時間でした。実際の更新内容を調べる場合は、当時公表された予測と照らし合わせてください。`,
     insufficient:'一日全体の予測精度は比較できません。', checkPairs:'まず、公表予測と実績が同じ対象時刻でそろっているかをご確認ください。',
     title:'電力需要と予測の日報', peak:'最大需要実績', champion:'Champion予測', tepco:'TEPCO予測', actual:'需要実績',
-    mae:'平均絶対誤差', largest:'予測のずれが最大の時刻', over:'実績を上回る予測', under:'実績を下回る予測', exact:'実績と一致',
+    mae:'平均絶対誤差', largest:'絶対値が最大の予測誤差', over:'実績を上回る予測', under:'実績を下回る予測', exact:'実績と一致',
     compare:'MAEは、予測が実績から平均で何MWずれたかを示します。同じ対象時刻の最終公表値を比べていますが、発表時刻や予測から実績までの時間をそろえた比較ではありません。',
     hours:'比較対象', demand:'需要実績と予測の推移', errors:'時刻別の予測誤差（Champion）', errorBasis:'予測 − 実績。0より下は過小予測、上は過大予測',
     selectedHour:'比較する時刻', nearest:'誤差が最も小さい時刻', worst:'誤差が最も大きい時刻', evidence:'この時刻の根拠を見る', hoursTable:'時刻別の比較表',
@@ -28,6 +32,8 @@ export const briefCopy = {
     insights:'日別の分析', fullScope:'日別の事後比較', first:'同値の場合は早い時刻', publishedWins:'Championが優位', utilityWins:'TEPCOが優位', close:'同程度', mixed:'指標により異なる',
   },
   en: {
+    noPriority:'No priority follow-up is needed on published forecast errors or observations outside the prediction interval.', issueHistory:'Investigating forecast revisions',
+    revisionNote:(n:number)=>`The gap between the published forecast and the later recalculation met the review criterion for ${n} target ${n===1?'hour':'hours'}. To investigate revisions, check the forecasts actually issued at the time.`,
     insufficient:'There is not enough matched evidence for a full-day comparison.', checkPairs:'First check which target hours have both an observed demand and a published forecast.',
     title:'Daily demand and forecast review', peak:'Peak observed demand', champion:'Champion forecast', tepco:'TEPCO forecast', actual:'Observed demand',
     mae:'Mean absolute error', largest:'Largest forecast miss', over:'Overforecast', under:'Underforecast', exact:'Matched the actual',

@@ -1,4 +1,5 @@
 import type { AIDailyReport } from './types'
+import type { Locale } from './i18n'
 
 export type BriefNode = string | [string, Record<string, string>, ...BriefNode[]]
 export type Tag = Exclude<BriefNode, string>
@@ -13,6 +14,28 @@ export function byId(nodes: BriefNode[], id: string): Tag | undefined {
 }
 
 export type Slot = {hour: number; actual: number; published: number; tepco: number; error: number; tepcoError: number}
+
+// v8 archives store the Python action as display text. Only reflow its known
+// no-priority template when the original count matches the saved evidence.
+export function revisionOnlyCount(message: BriefNode[], checks: Tag | undefined, locale: Locale): number | null {
+  if (message.length !== 1 || typeof message[0] !== 'string' || checks?.[1].id !== 'check') return null
+  const hours = new Set<string>()
+  function visit(n: Tag): boolean {
+    const key = n[1]['data-id']
+    if (!key) return children(n).filter(isTag).every(visit)
+    if (n[0] !== 'tr' || n[1].id !== 'row-'+key || !/^check\/(?:[01]\d|2[0-3]):00\/vintage$/.test(key) || hours.has(key)) return false
+    hours.add(key)
+    return true
+  }
+  if (!visit(checks) || !hours.size) return null
+  const count = hours.size
+  const archived = {
+    en:`No priority check of published point accuracy or interval exceptions. Separately, ${count} target hours meet the published-vs-recalculated gap criterion; look up original issues only if investigating revisions.`,
+    ko:`공개 점예측과 구간 이탈에 우선 점검할 사항은 없습니다. 별도로 ${count}개 대상 시각에서 공개선과 재계산선 차이가 확인 기준을 넘었습니다. 발행 이력을 조사할 때만 원 발행본을 확인하세요.`,
+    ja:`公開点予測と区間逸脱について優先点検はありません。別に${count}対象時刻で公開予測と再計算の差が確認基準に該当します。改定を調査する場合に限り当初の発行記録を確認してください。`,
+  }
+  return message[0] === archived[locale] ? count : null
+}
 const fields = ['actual', 'published', 'tepco', 'error', 'tepcoError'] as const
 export function cellText(row: Tag, field: string): string | null {
   const cells = children(row).filter(isTag).filter(n => n[0] === 'td' && n[1]['data-field'] === field)

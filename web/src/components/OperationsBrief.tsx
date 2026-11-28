@@ -1,7 +1,7 @@
 import { createElement, type MouseEvent, type ReactNode } from 'react'
 import type { AIDailyReport } from '../types'
 import type { Locale } from '../i18n'
-import { byId, chartSlots, children, isTag, verifiedAdvice, type BriefNode as Node, type Slot, type Tag } from '../briefEvidence'
+import { byId, chartSlots, children, isTag, revisionOnlyCount, verifiedAdvice, type BriefNode as Node, type Slot, type Tag } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
 import { BriefDayChart, fmt, hourText } from './BriefDayChart'
 import { dayBands, largestRise, missCluster, observedPeaks, priorComparison, vintageContext } from '../reportFindings'
@@ -119,9 +119,10 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
   }
   const tail=(node:Tag)=>children(node).filter(n=>!isTag(n)||n[0]!=='summary').map(element)
   const check=children(next).filter(n=>!isTag(n)||n[0]!=='b').map(n=>typeof n==='string'?n.replace(/^\s*·\s*/,''):n)
+  const revisions=maeOK ? revisionOnlyCount(check,byId(nodes,'check'),locale) : null
   return <article lang={locale} className="ops-v8" data-report-layout="v8" onClick={showEvidence}>
     <header className="brief-heading"><div className="brief-dateline"><time dateTime={report.date}>{report.date}</time> · JST</div>
-      <h1>{w.title}</h1><div className="brief-byline">{w.created}: {created} · {w.observed}: {w[v.actualStatus??'unknown']}</div>
+      <h1>{w.title}</h1><div className="brief-byline"><span>{w.created}: {created}</span><span>{w.observed}: {w[v.actualStatus??'unknown']}</span></div>
     </header>
     <section id="ops-v8-brief" aria-label={w.insights}>
       {maeOK && <DayReading locale={locale} bands={periods} prior={previous} cluster={missCluster(points)}/>}
@@ -133,16 +134,17 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
         <div><dt>{w.largest}</dt><dd>{fmt(worst.error,locale,true)} <small>MW</small></dd><dd className="brief-metric-sub">{hourText(worst.hour)} · {direction(worst)}</dd></div>
       </dl><p className="brief-method"><b>{w.fullScope} · {w.hours} {points.length}/24{verdict?' · '+verdict:''}</b><br/>{w.compare}</p></>}
       {!maeOK && <p className="brief-finding">{slots && <strong>{w.hours}: {points.length}/24</strong>}{w.insufficient}</p>}
-      {pattern && maeOK && <div className="brief-finding"><strong>{w.repeat}</strong>{children(pattern).map(element)}</div>}
+      {pattern && maeOK && <div className="brief-finding"><strong>{w.repeat}{locale==='ja'?'：':': '}</strong>{children(pattern).map(element)}</div>}
     </section>
     {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
     <BandFigure rows={periods} locale={locale}/>
     {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
     {h1 && <section className="brief-reading"><h2>SD-H1-P50</h2><p>{w.h1} (n={score.sampleTargets}): MAE · SD-H1-P50 {fmt(score.h1MaeMw,locale)} MW / Champion {fmt(score.championMaeMw,locale)} MW</p></section>}
-    <section className="brief-actions" id="ops-v8-next"><h2>{w.follow}</h2><p>{maeOK ? check.map(element) : w.checkPairs}</p>
+    <section className="brief-actions" id="ops-v8-next"><h2>{w.follow}</h2><p>{!maeOK ? w.checkPairs : revisions!==null ? w.noPriority : check.map(element)}</p>
+      {revisions!==null && <details className="brief-revision-note"><summary>{w.issueHistory}</summary><p>{w.revisionNote(revisions)}</p></details>}
       {research && <div className="brief-research"><h3>{w.research}</h3>{element(research,0)}</div>}</section>
     <section className="brief-support"><h2>{w.more}</h2>
-      <details><summary>{w.overview}</summary>{original.map(element)}{!maeOK && <p>{check.map(element)}</p>}</details>
+      <details><summary>{w.overview}</summary>{original.map(element)}{(!maeOK || revisions!==null) && <p>{check.map(element)}</p>}</details>
       {buckets.map((items,i)=>items.length>0 && <details className="brief-group" key={i}><summary>{groups[locale][i]}</summary>{items.map(element)}</details>)}
     </section>
     <footer><details className="brief-generation"><summary>{w.source}</summary>

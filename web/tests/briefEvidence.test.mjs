@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { chartSlots, verifiedAdvice } from '../src/briefEvidence.ts'
+import { chartSlots, revisionOnlyCount, verifiedAdvice } from '../src/briefEvidence.ts'
 
 const tag=(name,attrs,...kids)=>[name,attrs,...kids]
 const row=h=>tag('tr',{id:'row-point/'+h,'data-id':'point/'+h},...Object.entries({
@@ -8,6 +8,16 @@ const row=h=>tag('tr',{id:'row-point/'+h,'data-id':'point/'+h},...Object.entries
 }).map(([key,num])=>tag('td',{'data-field':key},num)))
 const group=(...rows)=>[tag('details',{id:'point'},tag('table',{},tag('tbody',{},...rows)))]
 const report={operationsBrief:{},dataQuality:{comparableHours:2}}
+test('only the saved no-priority action can collapse a verified revision-only note',()=>{
+  const note=['No priority check of published point accuracy or interval exceptions. Separately, 2 target hours meet the published-vs-recalculated gap criterion; look up original issues only if investigating revisions.']
+  const checks=(...ids)=>tag('details',{id:'check'},...ids.map(k=>tag('tr',{'data-id':k,id:'row-'+k})))
+  const a='check/09:00/vintage', b='check/10:00/vintage', group=checks(a,b)
+  assert.equal(revisionOnlyCount(note,group,'en'),2)
+  for(const other of [undefined,checks(a),checks(a,a),checks(a,'check/10:00/point'),checks(a,'check/24:00/vintage')])
+    assert.equal(revisionOnlyCount(note,other,'en'),null)
+  assert.equal(revisionOnlyCount(['Check published interval exceptions first.'],group,'en'),null)
+  assert.equal(revisionOnlyCount([...note,' Check original issue now.'],group,'en'),null)
+})
 test('strict JST archive projection retains partial gaps, signs and zero; does not mutate the issue',()=>{
   const body=group(row('00:00'),row('02:00')), before=JSON.stringify(body)
   const slots=chartSlots(body,report)
