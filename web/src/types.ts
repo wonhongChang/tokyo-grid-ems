@@ -437,6 +437,7 @@ export interface AIDailyReport {
     selection?: { relation: string; claim: string }[]
     actualStatus?: 'finalized' | 'provisional' | 'unknown'
     sampleHours?: number | null
+    comparisonBasis?: string
     hourlyComparison?: {sampleTargets: number; h1MaeMw: number; championMaeMw: number; issueIds: string[]}
     nodes: unknown[]
   }

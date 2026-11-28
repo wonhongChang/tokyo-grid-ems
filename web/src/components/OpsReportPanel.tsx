@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useFetch } from '../hooks/useFetch'
 import { OperationsBrief, briefNodes } from './OperationsBrief'
+import { priorDate } from '../reportFindings'
 import { useT, type Locale } from '../i18n'
 import type {
   AIDailyReport,
@@ -690,6 +691,9 @@ export function OpsReportPanel({ baseUrl }: Props) {
   const loading = index.loading || report.loading
   const selectedReport = report.data?.date === reportDate && report.data?.language === locale ? report.data : null
   const brief = useMemo(() => selectedReport ? briefNodes(selectedReport, reportDate, locale) : null, [selectedReport, reportDate, locale])
+  const yesterday = brief && selectedReport?.dataQuality.comparableHours === 24 ? priorDate(selectedReport.date) : null
+  const prior = useFetch<AIDailyReport>(
+    yesterday && reports.some(item => item.date === yesterday) ? reportBase + yesterday + '.json' : null, 'no-cache')
   const usesEnglishFallback = selectedReport?.contentLanguage === 'en' && selectedReport.language !== 'en'
   const visibleOperatorNotes = selectedReport?.operatorNotes.filter(note => (
     selectedReport.generator.provider !== 'openai' || !isFallbackNoteForOpenAI(note)
@@ -736,7 +740,7 @@ export function OpsReportPanel({ baseUrl }: Props) {
         <div className="card empty-msg">{index.error || report.error ? t.refreshUnverified : labels.unavailable}</div>
       )}
 
-      {!loading && brief && selectedReport && <OperationsBrief key={locale + reportDate} nodes={brief} locale={locale} report={selectedReport} />}
+      {!loading && brief && selectedReport && <OperationsBrief key={locale + reportDate} nodes={brief} locale={locale} report={selectedReport} prior={prior.error ? null : prior.data} />}
       {!loading && selectedReport && !brief && (
         <>
           <div className="card ops-report-summary">

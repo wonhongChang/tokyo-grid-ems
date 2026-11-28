@@ -4,6 +4,8 @@ import type { Locale } from '../i18n'
 import { byId, chartSlots, children, isTag, verifiedAdvice, type BriefNode as Node, type Slot, type Tag } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
 import { BriefDayChart, fmt, hourText } from './BriefDayChart'
+import { dayBands, largestRise, missCluster, observedPeaks, priorComparison, vintageContext } from '../reportFindings'
+import { BandFigure, DayReading, DemandNote, VintageReading } from './BriefFindings'
 import './operationsBrief.css'
 
 const tags = new Set('header small h1 h2 section p b details summary div table thead tbody tr th td a dl dt dd code'.split(' '))
@@ -68,15 +70,16 @@ const groupIds = [
   ['vintage','stages','history','check','control'],
 ]
 
-export function OperationsBrief({ nodes, locale, report }: { nodes: Node[]; locale: Locale; report: AIDailyReport }) {
+export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[]; locale: Locale; report: AIDailyReport; prior:AIDailyReport|null }) {
   const w=briefCopy[locale], v=report.operationsBrief!, g=report.generator
   const section=byId(nodes,'brief')!, next=byId(nodes,'next')!, research=byId(nodes,'research')
-  const repeat=byId(nodes,'repeat'), advice=verifiedAdvice(nodes,report)
+  const repeat=byId(nodes,'repeat')
   const slots=chartSlots(nodes,report), points=slots?.filter((s):s is Slot=>s!==null) ?? []
-  const full=points.length===24 && !!byId(nodes,'row-daily/day')
+  const full=points.length===24 && !!byId(nodes,'row-daily/day') &&
+    (v.comparisonBasis===undefined || v.comparisonBasis==='retrospective_same_target')
   const ordered=[...points].sort((a,b)=>Math.abs(b.error)-Math.abs(a.error)||a.hour-b.hour)
   const worst=ordered[0], best=[...points].sort((a,b)=>Math.abs(a.error)-Math.abs(b.error)||a.hour-b.hour)[0]
-  const peaks=points.filter(s=>byId(nodes,'row-peak/'+hourText(s.hour)))
+  const peaks=observedPeaks(nodes,points)
   const peak=peaks[0], times=peaks.map(r=>hourText(r.hour)).join(', ')
   const direction=(s:Slot)=>s.error<0?w.under:s.error>0?w.over:w.exact
   const summary=report.performance
@@ -85,6 +88,14 @@ export function OperationsBrief({ nodes, locale, report }: { nodes: Node[]; loca
     Number.isFinite(summary.modelMaeMw) && typeof summary.tepcoMaeMw==='number' && Number.isFinite(summary.tepcoMaeMw)
   const textTime=Date.parse(report.generatedAt)
   const created=Number.isFinite(textTime)?new Date(textTime).toLocaleString(locale,{timeZone:'Asia/Tokyo',hour12:false})+' JST':w.unknown
+  const periods=maeOK ? dayBands(nodes,points) : []
+  const advice=maeOK ? verifiedAdvice(nodes,report) : undefined
+  const previous=maeOK ? priorComparison(report,prior) : null
+  const priorNodes=previous && prior && briefNodes(prior,previous.date,locale)
+  const priorPeak=priorNodes && prior && observedPeaks(priorNodes,
+    chartSlots(priorNodes,prior)?.filter((s):s is Slot=>s!==null) ?? [])[0]
+  const reading=advice && vintageContext(nodes,advice,points,report.inputSnapshot?.createdAt ?? '')
+  const rise=maeOK ? largestRise(nodes,points) : null
   const meta=g.advisory
   const states=['selected','abstained','not_requested','no_eligible_evidence','failed','input_unavailable'] as const
   const status=states.find(s=>s===v.advisoryStatus)??'unavailable'
@@ -113,22 +124,25 @@ export function OperationsBrief({ nodes, locale, report }: { nodes: Node[]; loca
       <h1>{w.title}</h1><div className="brief-byline">{w.created}: {created} · {w.observed}: {w[v.actualStatus??'unknown']}</div>
     </header>
     <section id="ops-v8-brief" aria-label={w.insights}>
+      {maeOK && <DayReading locale={locale} bands={periods} prior={previous} cluster={missCluster(points)}/>}
       {maeOK && <><dl className="brief-metrics">
-        {peak && <div><dt>{w.peak}</dt><dd>{fmt(peak.actual,locale)} <small>MW</small></dd><dd className="brief-metric-sub">{times} JST</dd></div>}
+        {peak && <div><dt>{w.peak}</dt><dd>{fmt(peak.actual,locale)} <small>MW</small></dd><dd className="brief-metric-sub">{times} JST</dd>
+          {priorPeak && <dd className="brief-metric-sub">{{ko:'전일',ja:'前日',en:'Previous day'}[locale]} {fmt(priorPeak.actual,locale)} MW</dd>}</div>}
         <div><dt>Champion · MAE</dt><dd>{fmt(summary.modelMaeMw!,locale)} <small>MW</small></dd><dd className="brief-metric-sub">{w.mae}</dd></div>
         <div><dt>TEPCO · MAE</dt><dd>{fmt(summary.tepcoMaeMw!,locale)} <small>MW</small></dd><dd className="brief-metric-sub">{w.mae}</dd></div>
         <div><dt>{w.largest}</dt><dd>{fmt(worst.error,locale,true)} <small>MW</small></dd><dd className="brief-metric-sub">{hourText(worst.hour)} · {direction(worst)}</dd></div>
       </dl><p className="brief-method"><b>{w.fullScope} · {w.hours} {points.length}/24{verdict?' · '+verdict:''}</b><br/>{w.compare}</p></>}
-      {!maeOK && original.map(element)}
+      {!maeOK && <p className="brief-finding">{slots && <strong>{w.hours}: {points.length}/24</strong>}{w.insufficient}</p>}
       {pattern && maeOK && <div className="brief-finding"><strong>{w.repeat}</strong>{children(pattern).map(element)}</div>}
-      <div className="brief-next" id="ops-v8-next"><strong>{w.follow}</strong><span>{check.map(element)}</span></div>
     </section>
-    {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale}/>}
-    {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{tail(advice)}</section>}
+    {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
+    <BandFigure rows={periods} locale={locale}/>
+    {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
     {h1 && <section className="brief-reading"><h2>SD-H1-P50</h2><p>{w.h1} (n={score.sampleTargets}): MAE · SD-H1-P50 {fmt(score.h1MaeMw,locale)} MW / Champion {fmt(score.championMaeMw,locale)} MW</p></section>}
-    {research && <section className="brief-research"><h2>{w.research}</h2>{element(research,0)}</section>}
+    <section className="brief-actions" id="ops-v8-next"><h2>{w.follow}</h2><p>{maeOK ? check.map(element) : w.checkPairs}</p>
+      {research && <div className="brief-research"><h3>{w.research}</h3>{element(research,0)}</div>}</section>
     <section className="brief-support"><h2>{w.more}</h2>
-      {maeOK && <details><summary>{w.overview}</summary>{original.map(element)}</details>}
+      <details><summary>{w.overview}</summary>{original.map(element)}{!maeOK && <p>{check.map(element)}</p>}</details>
       {buckets.map((items,i)=>items.length>0 && <details className="brief-group" key={i}><summary>{groups[locale][i]}</summary>{items.map(element)}</details>)}
     </section>
     <footer><details className="brief-generation"><summary>{w.source}</summary>

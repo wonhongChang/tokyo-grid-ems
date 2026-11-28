@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import type { Slot } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
@@ -11,7 +11,7 @@ const tick = { fontSize:11, fill:'#495e6a' }
 const margin = {top:8, right:12, left:0, bottom:0}
 export const fmt = (v:number, locale:Locale, sign=false) => v.toLocaleString(locale,{maximumFractionDigits:1, signDisplay:sign?'exceptZero':'auto'})
 
-export function BriefDayChart({slots, locale, worst, best}: {slots:(Slot|null)[]; locale:Locale; worst:Slot; best:Slot}) {
+export function BriefDayChart({slots, locale, worst, best, demandNote}: {slots:(Slot|null)[]; locale:Locale; worst:Slot; best:Slot; demandNote?:ReactNode}) {
   const w=briefCopy[locale], [hour,setHour]=useState(worst.hour)
   const pick=slots[hour] ?? worst
   const partial=slots.some(r=>r===null)
@@ -27,6 +27,7 @@ export function BriefDayChart({slots, locale, worst, best}: {slots:(Slot|null)[]
     <div className="brief-figure-head"><h2 id="ops-demand-title">{w.demand}</h2>
       <div className="brief-legend">{series.map((k,i)=><span key={k}><i style={{borderTopColor:colors[k],borderTopStyle:i===2?'dashed':i===1?'dotted':'solid'}}/>{names[k]}</span>)}</div>
     </div>
+    {demandNote}
     <div className="brief-axis-title">MW</div>
     <div className="brief-curve" role="group" aria-label={w.demand}>
       <ResponsiveContainer width="100%" height="100%"><LineChart data={rows} margin={margin} onClick={onPoint} accessibilityLayer>

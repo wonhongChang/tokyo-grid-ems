@@ -14,15 +14,23 @@ export function byId(nodes: BriefNode[], id: string): Tag | undefined {
 
 export type Slot = {hour: number; actual: number; published: number; tepco: number; error: number; tepcoError: number}
 const fields = ['actual', 'published', 'tepco', 'error', 'tepcoError'] as const
+export function cellText(row: Tag, field: string): string | null {
+  const cells = children(row).filter(isTag).filter(n => n[0] === 'td' && n[1]['data-field'] === field)
+  const value = cells[0]?.[2]
+  return cells.length === 1 && cells[0].length === 3 && typeof value === 'string' ? value : null
+}
+export function cellNumber(row: Tag, field: string): number | null {
+  const raw = cellText(row, field)
+  if (raw === null || !/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)) return null
+  const value = Number(raw.replace(/,/g, ''))
+  return Number.isFinite(value) ? value : null
+}
 function readPoint(row: Tag, hour: number): Slot | null {
   const p = {hour} as Slot
   for (const f of fields) {
-    const cells = children(row).filter(isTag).filter(n => n[0] === 'td' && n[1]['data-field'] === f)
-    const raw = cells[0]?.[2]
-    if (cells.length !== 1 || cells[0].length !== 3 || typeof raw !== 'string' ||
-        !/^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(raw)) return null
-    p[f] = Number(raw.replace(/,/g, ''))
-    if (!Number.isFinite(p[f])) return null
+    const value = cellNumber(row, f)
+    if (value === null) return null
+    p[f] = value
   }
   return p
 }

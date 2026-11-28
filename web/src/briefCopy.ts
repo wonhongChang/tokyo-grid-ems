@@ -1,5 +1,6 @@
 export const briefCopy = {
   ko: {
+    insufficient:'하루 전체의 정확도는 비교할 수 없습니다.', checkPairs:'공개 예측과 실측이 같은 대상시간에 짝을 이루는지 먼저 확인하세요.',
     title:'하루 전력 수요와 예측', peak:'실측 최고 수요', champion:'Champion 예측', tepco:'TEPCO 예측', actual:'실측 수요',
     mae:'평균 절대오차', largest:'가장 큰 예측 오차', over:'과대예측', under:'과소예측', exact:'실측과 일치',
     compare:'MAE는 예측이 실측과 평균 몇 MW 차이 났는지를 나타냅니다. 같은 대상시간의 최종 공개값을 비교하며, 발행 시각과 선행시간은 일치한다고 볼 수 없습니다.',
@@ -13,6 +14,7 @@ export const briefCopy = {
     insights:'날짜별 분석', fullScope:'일간 사후 비교', first:'동률은 이른 시각 기준', publishedWins:'Champion 우위', utilityWins:'TEPCO 우위', close:'비슷함', mixed:'지표 혼재',
   },
   ja: {
+    insufficient:'一日全体の予測精度は比較できません。', checkPairs:'まず、公表予測と実績が同じ対象時刻でそろっているかをご確認ください。',
     title:'電力需要と予測の日報', peak:'最大需要実績', champion:'Champion予測', tepco:'TEPCO予測', actual:'需要実績',
     mae:'平均絶対誤差', largest:'予測のずれが最大の時刻', over:'実績を上回る予測', under:'実績を下回る予測', exact:'実績と一致',
     compare:'MAEは、予測が実績から平均で何MWずれたかを示します。同じ対象時刻の最終公表値を比べていますが、発表時刻や予測から実績までの時間をそろえた比較ではありません。',
@@ -26,6 +28,7 @@ export const briefCopy = {
     insights:'日別の分析', fullScope:'日別の事後比較', first:'同値の場合は早い時刻', publishedWins:'Championが優位', utilityWins:'TEPCOが優位', close:'同程度', mixed:'指標により異なる',
   },
   en: {
+    insufficient:'There is not enough matched evidence for a full-day comparison.', checkPairs:'First check which target hours have both an observed demand and a published forecast.',
     title:'Daily demand and forecast review', peak:'Peak observed demand', champion:'Champion forecast', tepco:'TEPCO forecast', actual:'Observed demand',
     mae:'Mean absolute error', largest:'Largest forecast miss', over:'Overforecast', under:'Underforecast', exact:'Matched the actual',
     compare:'MAE is the average distance in MW between forecast and actual demand. Final published values cover the same target hours, not necessarily the same issue times or lead times.',
