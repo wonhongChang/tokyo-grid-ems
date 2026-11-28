@@ -58,7 +58,7 @@ The status bar shows update time and data availability.
 | Today | Hourly forecast, prediction intervals, actuals, and peak forecast |
 | Tomorrow | Next-day hourly forecast, prediction intervals, and peak forecast |
 | Validation | Daily metrics, model/TEPCO comparison, and LightGBM backtest |
-| Ops Report | One day’s demand, signed hourly misses, matched MAEs and next checks; open the underlying evidence or research worksheet |
+| Ops Report | How demand moved, how accuracy changed from the previous day, and which hours favoured each forecast. Follow findings to their source rows and replay questions. |
 
 ---
 
