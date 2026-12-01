@@ -27,13 +27,12 @@ jobs:
       - name: Fetch public trial history (including the day before all issuances)
         run: git fetch --no-tags --filter=blob:none --shallow-since=2026-11-26T00:00:00+09:00 origin refs/heads/data:refs/remotes/origin/data
       - name: Score matched public snapshots only
-        run: |
-          python3 scripts/check_d1_trial.py --assessment --repository . --ref refs/remotes/origin/data 2026-11-30 2026-12-03 2026-12-05 > d1-scores.json
-          cat d1-scores.json >> "$GITHUB_STEP_SUMMARY"
+        run: python3 scripts/check_d1_trial.py --assessment --repository . --ref refs/remotes/origin/data 2026-11-30 2026-12-03 2026-12-05 > d1-scores.json
       - uses: actions/upload-artifact@v4
         with:
           name: d1-trial-scores
           path: d1-scores.json
+          if-no-files-found: error
           retention-days: 90
-      - name: Flag observed risk without modifying any publisher
-        run: python3 -c "import json,sys; sys.exit(int(bool(json.load(open('d1-scores.json'))['assessment']['alerts'])))"
+      - name: Report findings and verify comparable trial evidence
+        run: python3 scripts/report_d1_audit.py d1-scores.json >> "$GITHUB_STEP_SUMMARY"
