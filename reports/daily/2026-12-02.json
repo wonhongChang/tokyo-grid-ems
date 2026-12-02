@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "1.0.0",
+  "timezone": "Asia/Tokyo",
+  "generatedAt": "2026-12-03T00:21:39+09:00",
+  "date": "2026-12-02",
+  "availability": "ok",
+  "model": {
+    "name": "lgbm_quantile_q50_intraday_residual",
+    "family": "lgbm_quantile_q50"
+  },
+  "summary": {
+    "comparableHours": 23,
+    "modelMaeMw": 365.9,
+    "tepcoMaeMw": 121.3,
+    "modelWapePct": 1.16,
+    "tepcoWapePct": 0.38,
+    "modelRmseMw": 493.3,
+    "tepcoRmseMw": 167.1,
+    "modelMaxErrorMw": 1344.2,
+    "tepcoMaxErrorMw": 460.0,
+    "modelMaxErrorHour": 8,
+    "tepcoMaxErrorHour": 7,
+    "maeGapMw": 244.6,
+    "wapeGapPct": 0.78,
+    "verdict": "tepco_better",
+    "modelWins": 7,
+    "tepcoWins": 16,
+    "ties": 0,
+    "modelAdvantageHours": 7,
+    "tepcoAdvantageHours": 16,
+    "equalHours": 0,
+    "modelAdvantageRate": 0.304
+  },
+  "peak": {
+    "actual": {
+      "hour": 9,
+      "actualMw": 35960.0
+    },
+    "model": {
+      "hour": 10,
+      "forecastMw": 35341.1,
+      "errorAtActualPeakMw": -703.1,
+      "timeErrorHours": 1
+    },
+    "tepco": {
+      "hour": 9,
+      "forecastMw": 35550.0,
+      "errorAtActualPeakMw": -410.0,
+      "timeErrorHours": 0
+    }
+  },
+  "timeBands": [
+    {
+      "code": "overnight",
+      "label": "00-05",
+      "hours": 6,
+      "modelMaeMw": 499.3,
+      "tepcoMaeMw": 75.0,
+      "modelBiasMw": 499.3,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "morning_ramp",
+      "label": "06-10",
+      "hours": 5,
+      "modelMaeMw": 634.8,
+      "tepcoMaeMw": 252.0,
+      "modelBiasMw": -352.9,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "daytime",
+      "label": "11-15",
+      "hours": 5,
+      "modelMaeMw": 143.2,
+      "tepcoMaeMw": 116.0,
+      "modelBiasMw": 123.1,
+      "verdict": "close"
+    },
+    {
+      "code": "late_afternoon",
+      "label": "16-18",
+      "hours": 3,
+      "modelMaeMw": 203.6,
+      "tepcoMaeMw": 90.0,
+      "modelBiasMw": -203.6,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "evening",
+      "label": "19-23",
+      "hours": 4,
+      "modelMaeMw": 230.0,
+      "tepcoMaeMw": 57.5,
+      "modelBiasMw": 225.0,
+      "verdict": "tepco_better"
+    }
+  ],
+  "shape": {
+    "transitionHours": 22,
+    "modelDeltaMaeMw": 342.1,
+    "tepcoDeltaMaeMw": 160.5,
+    "maxActualRiseMw": 2830.0,
+    "maxActualDropMw": -1560.0,
+    "maxModelRiseMw": 3109.4,
+    "maxModelDropMw": -1783.8,
+    "largestDeltaMiss": {
+      "fromHour": 6,
+      "toHour": 7,
+      "actualDeltaMw": 2530.0,
+      "modelDeltaMw": 1464.5,
+      "tepcoDeltaMw": 2860.0,
+      "modelDeltaErrorMw": -1065.5,
+      "tepcoDeltaErrorMw": 330.0,
+      "modelAbsDeltaErrorMw": 1065.5,
+      "tepcoAbsDeltaErrorMw": 330.0
+    },
+    "largeShapeBreaks": []
+  },
+  "topMisses": [
+    {
+      "hour": 8,
+      "actualMw": 34820.0,
+      "modelForecastMw": 33475.8,
+      "tepcoForecastMw": 34710.0,
+      "modelErrorMw": -1344.2,
+      "tepcoErrorMw": -110.0,
+      "modelAbsErrorMw": 1344.2,
+      "tepcoAbsErrorMw": 110.0
+    },
+    {
+      "hour": 0,
+      "actualMw": 26140.0,
+      "modelForecastMw": 26888.6,
+      "tepcoForecastMw": 25980.0,
+      "modelErrorMw": 748.6,
+      "tepcoErrorMw": -160.0,
+      "modelAbsErrorMw": 748.6,
+      "tepcoAbsErrorMw": 160.0
+    },
+    {
+      "hour": 2,
+      "actualMw": 24930.0,
+      "modelForecastMw": 25673.6,
+      "tepcoForecastMw": 24880.0,
+      "modelErrorMw": 743.6,
+      "tepcoErrorMw": -50.0,
+      "modelAbsErrorMw": 743.6,
+      "tepcoAbsErrorMw": 50.0
+    }
+  ],
+  "insights": [
+    {
+      "code": "tepco_closer_overall",
+      "severity": "warning",
+      "title": "TEPCO was closer overall.",
+      "evidence": {
+        "maeGapMw": 244.6,
+        "wapeGapPct": 0.78
+      }
+    },
+    {
+      "code": "large_single_hour_miss",
+      "severity": "warning",
+      "title": "One or more hours had a large model error.",
+      "evidence": {
+        "hour": 8,
+        "modelAbsErrorMw": 1344.2
+      }
+    }
+  ]
+}
