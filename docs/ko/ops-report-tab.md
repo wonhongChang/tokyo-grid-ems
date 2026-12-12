@@ -18,13 +18,49 @@ GPT-6 Luna가 확인 지점을 골라도 v8 본문 작성자는 Python이다. �
 
 실측·예측·발행 이력·보정 스냅샷은 [읽기 전용 Review Bundle](review-bundle-cli.md)과 [후보 연구](learned-intraday-challenger.md)에서도 사용한다. 예를 들어 11월 26일 16~18시 반복 편향은 data 리비전, 실측 기준 시각, 리포트의 원본 경로부터 고정한다. 해당 날짜가 포함된 번들에서 기존 CLI의 `hour-review @query --scope primary --date 2026-11-26 --hours 16,17,18 --expand-provenance`로 시작한다. 양의 리드를 맞춘 정상일·반대 부호 사례와 비교하고 원천·보정 전·보정 후는 같은 실행에서만 대조한다. 원 발행·당시 입력이 없으면 사후 재계산으로 채우거나 원인을 단정하지 않는다. 리포트의 정규화 JSON 지문과 번들의 파일 바이트 SHA는 다른 값이다. 화면 조회는 replay를 실행하거나 보존 범위를 바꾸지 않는다.
 
-## 이전 리포트 읽기
+## v8
 
-아래는 보존된 기존 서술형 리포트에 관한 설명입니다.
+### 생성과 비용
 
-운영 리포트 탭은 전날 전력 수요 예측 결과를 사람이 읽기 쉬운 형태로 정리하는 일일 해설 화면입니다. 검증 탭이 MAE/WAPE/RMSE 같은 정량 지표를 중심으로 보여준다면, 운영 리포트 탭은 그 지표를 바탕으로 **왜 그런 오차가 발생했는지**, **어떤 보정 레이어가 관련됐는지**, **다음에 무엇을 검토할 수 있는지**를 설명합니다.
+- **본문과 운영 판정은 Python이 담당합니다.** `--status-only`는 검증 탭의 `reports/daily/` 요약을 갱신할 수 있지만, 운영 리포트 탭의 v8 본문을 다시 만들지 않습니다.
+- **선택적 분석 지원:** 일반 ETL에서 사용하려면 프로젝트 전용 키 `TOKYO_GRID_EMS_OPENAI_API_KEY`와 `OPENAI_DAILY_REPORT_AUTO_ENABLE=true`가 모두 필요합니다. 키와 로컬 `.env`는 저장소에 올리지 마세요.
+- 기본적으로 가장 최근 대상일만 검토합니다. 하루치 근거가 완전하고 예측의 발행 시점이나 곡선 모양을 비교할 자료가 있으며 언어·예산 조건을 충족할 때만 GPT-6 Luna(`gpt-6-luna`, `none`, 최대 4,000 출력 토큰)에 요청합니다. 날짜당 요청은 최대 1회이고 자동 재시도는 없습니다. `OPENAI_DAILY_REPORT_TIMEOUT_SECONDS`의 기본값은 90초입니다.
+- 공통 실행 예산(`OPENAI_DAILY_REPORT_MAX_CALLS_PER_RUN`, 기본 2)은 상한입니다. v8이 두 번 요청하거나 번역 비용이 별도로 든다는 의미가 아닙니다. Python이 확인한 근거를 최대 1건 채택해 세 언어에서 공유합니다. 미호출·미채택·실패는 본문 생성 실패와 다릅니다.
 
----
+### 누락된 리포트 복구
+
+기존 일일 자료가 있을 때 저장소 루트에서 다음 명령으로 **API 호출 없이** 누락된 리포트를 생성할 수 있습니다. 로컬 파일과 인덱스를 작성하므로 읽기 전용 미리보기가 아닙니다. ETL이나 게시 작업은 실행하지 않습니다.
+
+```bash
+python -m python.eval.ai_daily_report --public-dir web/public --languages ko,en,ja --no-openai
+```
+
+전용 CLI는 ETL과 달리 키만으로도 호출할 수 있습니다. 비용을 허용할 때만 `--no-openai` 대신 `--use-openai`를 지정하세요. Windows의 리포트 전용 복구는 전날 실측이 확정된 뒤 별도로 동작하며 `--use-openai --openai-max-calls 2`를 사용합니다.
+
+기본 경로에서는 이미 발행한 날짜별 파일을 유지합니다. 완성된 v8은 AI 호출 실패만으로 다시 쓰지 않습니다. 일부 언어만 누락된 경우에는 이전 입력과 선택을 다시 검증하고, 일치할 때만 추가 호출 없이 복구합니다. 일치하지 않으면 해당 날짜의 보완을 보류합니다.
+
+[생성 조건](../../python/eval/ai_daily_report.py) · [근거 검증과 언어 간 공유](../../python/eval/luna_brief/dashboard.py) · [Windows 복구](../../scripts/local_etl.ps1)
+
+## JSON 경로
+
+운영 리포트 탭이 사용하는 주요 경로입니다.
+
+```text
+web/public/reports/ai/daily/index.json
+web/public/reports/ai/daily/ko/index.json
+web/public/reports/ai/daily/en/index.json
+web/public/reports/ai/daily/ja/index.json
+web/public/reports/ai/daily/{locale}/YYYY-MM-DD.json
+```
+
+루트 경로 `reports/ai/daily/YYYY-MM-DD.json`는 하위 호환용 한국어 리포트입니다.
+
+## 이전 v5 리포트 읽기
+
+보관된 v5의 서술형 본문과 번역 방식입니다. 원인과 개선안은 당시의 가설이지 검증된 결론이 아닙니다. 아래의 영문 생성·번역 단계와 설정은 v8에 적용되지 않습니다.
+
+<details>
+<summary>v5의 생성 과정과 화면 구성 보기</summary>
 
 ## 화면의 목적
 
@@ -91,7 +127,7 @@ OpenAI 리포트는 비용과 품질을 위해 2단계로 처리합니다.
 1. 영어 마스터 분석 생성
 2. 영어 마스터를 기준으로 한국어/일본어 현지화
 
-기본 모델:
+v5에 사용한 모델 설정 예시:
 
 ```text
 OPENAI_DAILY_REPORT_MODEL=gpt-4o-mini
@@ -212,75 +248,4 @@ UI는 전체 파일 목록을 직접 훑지 않고 index만 읽습니다. 기본
 
 일반 운영 메모는 그대로 표시하고, 보정 신호 카탈로그는 기본 접힌 `기술 상세 · 보정 신호 목록`에 표시합니다. 키보드로 펼치거나 접을 수 있으며 긴 변수명은 모바일에서도 줄바꿈됩니다. 기존 한국어·영어·일본어 카탈로그 문구를 분류하되, 알 수 없는 문구는 숨기지 않습니다. 원본 JSON이나 AI 생성 내용은 변경하지 않습니다.
 
-## 활성화와 리포트 전용 복구
-
-리포트 키만으로 `run_batch.py`의 AI 호출이 활성화되지는 않습니다. Python ETL에서는 시작 전에 실행 프로세스의 환경변수로 활성화 플래그를 설정합니다.
-
-```powershell
-$env:TOKYO_GRID_EMS_OPENAI_API_KEY='YOUR_REPORT_KEY'
-$env:OPENAI_DAILY_REPORT_AUTO_ENABLE='true'
-python python/etl/run_batch.py --input data/raw --out web/public
-```
-
-Docker ETL에서는 두 변수와 값을 로컬 `.env`에 설정하면 Compose가 컨테이너에 전달합니다. `.env`와 인증 정보는 커밋하지 않습니다. 프로젝트 리포트 키는 일반 런타임 변수 `OPENAI_API_KEY`가 아닌 `TOKYO_GRID_EMS_OPENAI_API_KEY`입니다.
-
-기존 일일 근거가 있다면 전용 CLI로 ETL을 재실행하지 않고 최신 누락/fallback 리포트를 복구할 수 있습니다.
-
-```bash
-python -m python.eval.ai_daily_report --public-dir web/public --languages ko,en,ja --use-openai --openai-max-calls 2
-```
-
-이 명령은 로컬 리포트·index를 작성하지만 게시하지는 않습니다. 명시적인 덮어쓰기 요청이 없으면 성공한 기존 OpenAI 리포트는 유지하며, 최신 fallback은 호출 성공 시 교체할 수 있습니다. 로컬 호스트 실행 제어도 전날 실측이 확정되면 이 리포트 전용 복구 경로를 사용합니다. 위 명령은 API 비용이 발생할 수 있으며 대시보드 미리보기 명령이 아닙니다.
-
-## 비용 제어
-
-OpenAI 비용을 막기 위해 다음 제어를 둡니다.
-
-- 최신 확정 일자만 OpenAI 대상
-- 생성 실행의 기본 예산은 논리 호출 2회입니다. 영어 마스터 1회와 한국어/일본어 현지화 1회이며, 두 모델 모두 `gpt-4o-mini`가 기본입니다.
-- 성공한 기존 OpenAI 리포트는 유지하고 누락/최신 fallback 리포트는 복구할 수 있습니다.
-- OpenAI의 일시적인 HTTP 500/502/503/504 오류는 기본 1회 재시도합니다. 첫 아침 ETL에서 전날 리포트가 fallback으로 남으면 08:30/09:30 로컬 스케줄이 historical ETL 전체를 다시 돌리지 않고 리포트만 재시도하며, 성공 시 data branch와 Pages에 반영합니다.
-- 전체 시간별 원천 산출물 대신 압축된 fact packet과 제한된 주요 구간 근거를 전달
-- fact packet에는 `controllerDiagnosis`, `stageAttribution`, `bandQuality`, `freezeImpact`, `coverageContext`, `rollingPatternContext` 같은 계산 완료 필드를 포함
-- 자연어 fallback 문장, 전체 hourly row, SHA fingerprint, 파일 path 등은 프롬프트에서 제외
-
-관련 기본값:
-
-```text
-OPENAI_DAILY_REPORT_MAX_CALLS_PER_RUN=2
-OPENAI_DAILY_REPORT_LATEST_ONLY=true
-OPENAI_DAILY_REPORT_MODEL=gpt-4o-mini
-OPENAI_DAILY_REPORT_LOCALIZATION_MODEL=gpt-4o-mini
-OPENAI_DAILY_REPORT_HTTP_ATTEMPTS=2
-OPENAI_DAILY_REPORT_TIMEOUT_SECONDS=90
-OPENAI_DAILY_REPORT_LOCALIZATION_TIMEOUT_SECONDS=180
-```
-
-논리 예산과 HTTP 시도 횟수는 다릅니다. `OPENAI_DAILY_REPORT_HTTP_ATTEMPTS=2`는 논리 호출 안에서 재시도 가능한 HTTP 응답에 대해 1회 재시도를 허용합니다. 이 전송 시도는 별도의 논리 예산을 차감하지 않으므로 논리 예산은 실제 요청 횟수나 과금의 하드 상한선이 아닙니다. 추가 현지화/검증 재시도는 논리 슬롯을 더 사용하며, 예산을 3으로 설정하는 등 남은 슬롯이 있을 때만 가능합니다. 예산 증가는 기본 동작이 아니라 운영자의 명시적 선택입니다.
-
-GitHub Actions의 repository secret 이름은 `OPENAI_API_KEY`를 유지해도 되지만, workflow 안에서는 프로젝트 전용 런타임 변수인 `TOKYO_GRID_EMS_OPENAI_API_KEY`로 매핑합니다. 모델·예산·timeout은 workflow의 repository variables로 전달할 수 있습니다. ETL 활성화 플래그도 `run_batch.py` 프로세스에 도달해야 하며 키 주입만으로 이 조건이 대체되지는 않습니다.
-
----
-
-## JSON 경로
-
-운영 리포트 탭이 사용하는 주요 경로입니다.
-
-```text
-web/public/reports/ai/daily/index.json
-web/public/reports/ai/daily/ko/index.json
-web/public/reports/ai/daily/en/index.json
-web/public/reports/ai/daily/ja/index.json
-web/public/reports/ai/daily/{locale}/YYYY-MM-DD.json
-```
-
-루트 경로 `reports/ai/daily/YYYY-MM-DD.json`는 하위 호환용 한국어 리포트입니다.
-
----
-
-## 주의할 점
-
-- 운영 리포트는 모델 개선 후보를 제안하지만 자동 적용하지 않습니다.
-- OpenAI 해설은 deterministic 지표를 기반으로 하지만, 최종 판단은 검증 탭의 수치와 원천 JSON을 함께 봐야 합니다.
-- 중간 intraday 실행 이력이 보존되지 않은 날짜는 일부 원인 가설이 `not_observed`로 표시될 수 있습니다.
-- 번역 실패 시 리포트가 비어 있지 않도록 영어 마스터를 fallback으로 표시합니다.
+</details>

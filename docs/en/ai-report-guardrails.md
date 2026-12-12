@@ -1,10 +1,8 @@
-# AI Ops Report Guardrails
+# Archived v5 Ops Report Guardrails
 
-For newly generated v8 reports, [the Ops Report tab](ops-report-tab.md) describes the current evidence-selection path. The narrative and localization safeguards below apply to the legacy report format.
+**Current v8:** Python writes the report and computes the metrics. Evidence selected by GPT-6 Luna is checked against the source before display. See [v8 configuration and recovery](ops-report-tab.md#v8).
 
-This document explains how TokyoGridEMS keeps the daily AI Ops Report useful without letting the language model invent unsupported operational conclusions.
-
-The report generator is not designed as a free-form chatbot. It is an operational reporting pipeline where Python computes the facts, OpenAI writes the narrative, and a deterministic merge layer validates the final JSON before the dashboard displays it.
+The sections below document **v5** narrative and translation safeguards. Python calculated facts and checked the AI-written text before publication. The current workflow does not apply this process to new reports or regenerate archived reports.
 
 Languages: [한국어](../ko/ai-report-guardrails.md) · [日本語](../ja/ai-report-guardrails.md)
 
@@ -107,33 +105,13 @@ A high-quality Ops Report should satisfy these checks:
 
 ---
 
-## Maintenance Checklist
+## v5 regression checks
 
-When adding or renaming a model feature, post-processing guard, or report field:
+Use fixtures and mocked responses to check legacy reports and v8 display compatibility. Do not overwrite archived reports or call a live model for this check.
 
-1. Add the feature/guard to the AI report feature catalog.
-2. Add aliases if OpenAI may refer to the same concept with another name.
-3. Add it to the recommendation whitelist only if it is a valid tuning target.
-4. Update tests that validate hypothesis filtering and recommendation linking.
-5. Run the AI report unit tests.
-6. Generate one latest-day report locally before publishing.
-
-Recommended checks:
-
-```powershell
-py -3 -m pytest tests\test_ai_daily_report.py -q
-py -3 -m pytest -q
+```bash
+python -m pytest -q tests/test_ai_daily_report.py tests/test_ops_brief_dashboard.py tests/test_luna_ops_brief.py
 ```
-
-Latest-day report smoke test:
-
-```powershell
-$env:OPENAI_DAILY_REPORT_MODEL='gpt-4o-mini'
-$env:OPENAI_DAILY_REPORT_LOCALIZATION_MODEL='gpt-4o-mini'
-py -3 python\eval\ai_daily_report.py --public-dir web\public --out-dir tmp_ai_report_check --max-days 1 --languages ko,en,ja --use-openai --overwrite-existing --openai-max-calls 3
-```
-
-Inspect the generated JSON and UI, then delete `tmp_ai_report_check`.
 
 ---
 

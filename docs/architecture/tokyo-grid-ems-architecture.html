@@ -21,11 +21,11 @@
     .header-note strong { color:#45614f; font-size:16px; }
     .main-grid { display:grid; grid-template-columns:232px minmax(0,1fr) 344px; grid-template-rows:minmax(0,1fr); gap:24px; min-height:0; }
     .input-rail { display:grid; grid-template-rows:444px minmax(0,1fr); gap:18px; min-height:0; }
-    .support-grid { display:grid; grid-template-columns:1.2fr .8fr 1fr; grid-template-rows:minmax(0,1fr); gap:24px; min-height:0; }
+    .support-grid { display:grid; grid-template-columns:1.15fr .83fr 1.04fr 1fr; grid-template-rows:minmax(0,1fr); gap:18px; min-height:0; }
     .group { border:1.5px dashed var(--group-border); border-radius:16px; background:var(--group-bg); padding:20px; min-width:0; min-height:0; display:flex; flex-direction:column; position:relative; }
     .sources,.delivery { --group-border:#b9cfe5; --group-bg:#f8fafd; --accent:var(--blue); }
     .production { --group-border:#aecfbd; --group-bg:#f5faf6; --accent:var(--green); }
-    .review { --group-border:#c6d9d6; --group-bg:#fafcfb; --accent:#557c78; }
+    .review,.observability { --group-border:#c6d9d6; --group-bg:#fafcfb; --accent:#426d69; }
     .research,.shadow { --group-border:#d9d2e1; --group-bg:#fcfbfd; --accent:#81718f; }
     .orchestration { --group-border:#d2d9df; --group-bg:#fafbfc; --accent:#647587; padding:16px 15px; }
     .orchestration .group-heading { height:22px; }
@@ -52,32 +52,37 @@
     .schedule p { margin:2px 0 0; font-size:12px; line-height:18px; color:var(--muted); }
     .time-basis { font-size:12px; color:#76899b; margin-top:19px; line-height:18px; }
     .three { display:grid; grid-template-columns:1fr 1.12fr 1fr; gap:16px; grid-template-rows:minmax(0,1fr); flex-shrink:0; }
-    .data-row { height:116px; margin-top:20px; }
-    .data-row .node { padding:16px 15px; --node-border:#c4ddce; }
+    .data-row { height:104px; margin-top:16px; }
+    .data-row .node { padding:14px 15px; --node-border:#c4ddce; }
     .row-title { display:flex; gap:9px; align-items:center; margin-bottom:8px; }
     .row-title .icon { width:26px; height:26px; color:var(--accent); }
     .row-title h3 { font-size:16px; line-height:22px; margin:0; }
     .data-row p { font-size:13px; line-height:20px; }
-    .forecast-row { height:182px; margin-top:38px; }
-    .forecast-row .node { padding:17px; --node-border:#c4ddce; }
-    .forecast-row .icon { width:32px; height:32px; margin-bottom:10px; color:var(--green); }
+    .forecast-row { height:162px; margin-top:38px; }
+    .forecast-row .node { padding:13px 16px; --node-border:#c4ddce; }
+    .forecast-row .icon { width:30px; height:30px; margin-bottom:5px; color:var(--green); }
     .forecast-row h3 { font-size:18px; line-height:23px; }
     .forecast-row p { font-size:14px; line-height:21px; }
     .forecast-row .tiny { font-size:12px; line-height:18px; color:#758278; margin-top:7px; }
     .forecast-row .champion { background:#236e4f; border-color:#236e4f; color:white; box-shadow:0 6px 15px #24634820; }
-    .champion-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+    .champion-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
     .champion-top .icon { color:#d8f2e4; width:28px; height:28px; margin:0; }
     .champion .pill { color:#e1f7e8; border-color:#ffffff40; }
     .champion h3 { font-size:24px; line-height:28px; margin-bottom:9px; }
     .champion p { color:#e0efe6; font-size:14px; line-height:21px; }
-    .analytics-label { margin-top:22px; height:18px; display:flex; justify-content:space-between; align-items:center; position:relative; z-index:3; font-size:12px; color:#63816d; }
+    .next-hour { display:flex; align-items:center; gap:10px; padding:0 15px; height:52px; margin-top:16px; --node-border:#b4d1c0; }
+    .next-hour .icon { color:var(--green); width:24px; height:24px; }
+    .next-hour h3 { margin:0; font-size:16px; }
+    .next-hour .pill { color:var(--green); border-color:#b4d1c0; background:#f5faf6; }
+    .next-hour p { margin-left:auto; font-size:13px; }
+    .analytics-label { margin-top:14px; height:18px; display:flex; justify-content:space-between; align-items:center; position:relative; z-index:3; font-size:12px; color:#527360; }
     .analytics-label strong { font-weight:600; }
     .analytics-label span { color:#7c8a81; }
-    .analytics-row { height:112px; margin-top:10px; }
-    .analytics-row .node { padding:16px 15px; --node-border:#c4ddce; }
+    .analytics-row { height:96px; margin-top:7px; }
+    .analytics-row .node { padding:10px 15px; --node-border:#c4ddce; }
     .analytics-row .alert .icon { color:#b87531; }
     .analytics-row p { font-size:13px; line-height:20px; }
-    .artifact { min-height:96px; margin-top:auto; padding:14px 17px; display:grid; grid-template-columns:34px minmax(0,1fr) minmax(0,1.16fr); align-items:center; gap:15px; --node-border:#b4d1c0; }
+    .artifact { min-height:94px; margin-top:auto; padding:12px 17px; display:grid; grid-template-columns:34px minmax(0,1fr) minmax(0,1.16fr); align-items:center; gap:15px; --node-border:#b4d1c0; }
     .artifact .icon { color:var(--green); width:34px; height:34px; }
     .artifact h3 { font-size:17px; line-height:22px; margin:0 0 4px; }
     .artifact p { font-size:13px; line-height:19px; }
@@ -85,7 +90,7 @@
     .artifact-meta { color:#5c7665; }
     .artifact-meta h3 { font-size:16px; color:#526e63; }
     .artifact-meta p { font-size:12px; }
-    .artifact .artifact-context { margin-top:3px; font-size:11px; line-height:17px; color:#7c8982; }
+    .artifact .artifact-context { margin-top:3px; font-size:12px; line-height:17px; color:#5c7665; }
     .delivery-intro { position:relative; z-index:3; font-size:13px; line-height:20px; color:#7c8b9b; margin:14px 0 20px; }
     .dashboard { height:192px; padding:19px 17px; flex-shrink:0; --node-border:#c5d7eb; }
     .dashboard .icon { color:var(--blue); width:38px; height:38px; margin-bottom:12px; }
@@ -104,7 +109,7 @@
     .support-grid .group-heading h2 { font-size:17px; line-height:25px; }
     .support-grid .group-heading .icon { width:21px; height:21px; }
     .support-grid .pill { font-size:9px; }
-    .support-grid p { position:relative; z-index:3; margin:9px 0 0; font-size:13px; line-height:21px; color:#73808a; }
+    .support-grid p { position:relative; z-index:3; margin:9px 0 0; font-size:13px; line-height:21px; color:#5c6c7b; }
     .support-grid strong { color:var(--accent); font-weight:500; }
     footer { position:relative; z-index:3; display:flex; justify-content:space-between; align-items:flex-end; gap:20px; }
     .principle { display:flex; align-items:center; gap:8px; color:#45614f; font-size:13px; line-height:19px; }
@@ -116,7 +121,8 @@
     .connector-label.support-label text { font-size:11px; font-weight:500; }
     .connector-label.support-label rect { stroke:#e8ebee; }
     .connector-label rect { fill:white; stroke:#e0e7ed; stroke-width:.7; }
-    .connector-label text { font-family:Arial,Helvetica,sans-serif; font-size:12px; font-weight:600; text-anchor:middle; dominant-baseline:central; }
+    .connector-label text { fill:#476981; font-family:Arial,Helvetica,sans-serif; font-size:12px; font-weight:600; text-anchor:middle; dominant-baseline:central; }
+    .connector-label.support-label text { fill:#616e79; }
     @media print { body { padding:0; background:white; } #poster { box-shadow:none; } @page { size:1600px 1120px; margin:0; } }
   </style>
 </head>
@@ -143,8 +149,8 @@
     <symbol id="i-report" viewBox="0 0 32 32"><path d="M20 3H7a2 2 0 0 0-2 2v23a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V10l-7-7Zm0 0v8h7M10 16h12m-12 5h12m-12 5h7"/></symbol>
   </defs></svg>
   <header>
-    <div><div class="kicker">ELECTRICITY DEMAND FORECASTING</div><h1>Tokyo Grid EMS Architecture</h1><p class="subtitle">From operational data to calibrated forecasts, daily insights and a static dashboard.</p></div>
-    <div class="header-note"><strong>Production forecasting.</strong><br>Calibrated demand &middot; alerts &middot; daily insights</div>
+    <div><div class="kicker">ELECTRICITY DEMAND FORECASTING</div><h1>Tokyo Grid EMS Architecture</h1><p class="subtitle">From TEPCO demand and weather data to hourly forecasts and daily accuracy reports.</p></div>
+    <div class="header-note"><strong>Production forecasting</strong><br>Day-ahead &middot; intraday &middot; next hour</div>
   </header>
   <section class="main-grid" aria-label="Production data, forecasting and delivery">
     <div class="input-rail">
@@ -174,27 +180,29 @@
         <article class="node" id="calibration"><svg class="icon"><use href="#i-sliders"/></svg><h3>Calibration &amp; intraday</h3><p>Level / shape guards<br>Same-day residual correction</p><div class="tiny">Preserve observed-hour forecasts</div></article>
         <article class="node" id="intervals"><svg class="icon"><use href="#i-band"/></svg><h3>Prediction intervals</h3><p>Lead-aware calibration<br>Residual history &amp; coverage</p><div class="tiny">Uncertainty around the forecast</div></article>
       </div>
+      <article class="node next-hour" id="next-hour"><svg class="icon"><use href="#i-clock"/></svg><h3>Next-hour forecast</h3><span class="pill">SD-H1-P50</span><p>Average of Champion and direct forecast &rarr; separate issue log</p></article>
       <div class="analytics-label"><strong>Operational analytics</strong><span>Forecasts &middot; actuals &middot; retained evidence</span></div>
       <div class="three analytics-row">
         <article class="node alert" id="anomaly"><div class="row-title"><svg class="icon"><use href="#i-alert"/></svg><h3>Anomaly detection</h3></div><p>Reserve risk &middot; spike / drop<br>Residual drift alerts</p></article>
         <article class="node" id="metrics"><div class="row-title"><svg class="icon"><use href="#i-chart"/></svg><h3>Accuracy metrics</h3></div><p>MAE / RMSE / WAPE<br>Published &amp; matched-vintage views</p></article>
-        <article class="node" id="reports"><div class="row-title"><svg class="icon"><use href="#i-report"/></svg><h3>Daily / AI reports</h3></div><p>Deterministic operational facts<br>Optional AI narrative</p></article>
+        <article class="node" id="reports"><div class="row-title"><svg class="icon"><use href="#i-report"/></svg><h3>Daily reports</h3></div><p>Python metrics &amp; summaries<br>Optional AI evidence selection</p></article>
       </div>
-      <article class="node artifact" id="artifacts"><svg class="icon"><use href="#i-data"/></svg><div class="artifact-meta" id="retained-evidence"><h3>Retained evidence</h3><p>Issue-time snapshots &middot; calibration stages</p><div class="artifact-context">ETL state: observation-finalization context</div></div><div class="artifact-main" id="serving-artifacts"><h3>Serving / public artifacts</h3><p>Forecast &middot; actual &middot; alerts &middot; metrics &middot; reports</p><div class="artifact-context">web/public &rarr; GitHub data branch</div></div></article>
+      <article class="node artifact" id="artifacts"><svg class="icon"><use href="#i-data"/></svg><div class="artifact-meta" id="retained-evidence"><h3>Retained evidence</h3><p>Issue-time snapshots &middot; calibration stages</p><div class="artifact-context">ETL state tracks finalized observations</div></div><div class="artifact-main" id="serving-artifacts"><h3>Serving / public artifacts</h3><p>Forecasts &middot; actuals &middot; alerts &middot; metrics &middot; reports</p><div class="artifact-context">web/public &rarr; GitHub data branch</div></div></article>
     </section>
     <section class="group delivery" id="delivery">
       <div class="group-heading"><svg class="icon"><use href="#i-browser"/></svg><h2>Delivery &amp; dashboard</h2></div>
       <p class="delivery-intro">Static assets &middot; no inference API server</p>
-      <article class="node dashboard" id="dashboard"><svg class="icon"><use href="#i-browser"/></svg><h3>React / Vite dashboard</h3><p>Browser views of demand &amp; risk<br>Validation + daily Ops reports</p><div class="languages">EN / KO / JA &middot; static JSON</div></article>
+      <article class="node dashboard" id="dashboard"><svg class="icon"><use href="#i-browser"/></svg><h3>React / Vite dashboard</h3><p>Daily curve &amp; next-hour card<br>Validation &amp; daily reports</p><div class="languages">EN / KO / JA &middot; static JSON</div></article>
       <article class="node pages" id="pages"><svg class="icon"><use href="#i-cloud"/></svg><div><h3>GitHub Pages</h3><p>Static web hosting<br>Forecast JSON + web assets</p></div></article>
-      <article class="node build" id="build"><svg class="icon"><use href="#i-git"/></svg><div><h3>GitHub Actions</h3><p>Restore data &middot; Vite build<br>Package &amp; deploy static output</p></div></article>
+      <article class="node build" id="build"><svg class="icon"><use href="#i-git"/></svg><div><h3>GitHub Actions</h3><p>Restore data &middot; Vite build<br>Pages recovery without ETL</p></div></article>
     </section>
   </section>
   <div aria-hidden="true"></div>
   <section class="support-grid" aria-label="Independent supporting evidence and evaluation">
-    <section class="group review" id="review"><div class="group-heading"><svg class="icon"><use href="#i-search"/></svg><h2>Review Evidence &amp; Validation</h2><span class="pill">READ-ONLY</span></div><p>Evidence bundle &middot; replay &middot; selective inspection<br>Distinct methods, populations &amp; provenance.</p></section>
+    <section class="group review" id="review"><div class="group-heading"><svg class="icon"><use href="#i-search"/></svg><h2>Review &amp; Validation</h2><span class="pill">READ-ONLY</span></div><p>Evidence bundle &middot; replay &middot; source checks<br>Compare forecasts from the same issue.</p></section>
     <section class="group research" id="research"><div class="group-heading"><svg class="icon"><use href="#i-flask"/></svg><h2>Model Research</h2></div><p>Offline training &amp; replay<br>Chronological evaluation</p></section>
-    <section class="group shadow" id="shadow"><div class="group-heading"><svg class="icon"><use href="#i-container"/></svg><h2>Isolated Shadow Evaluation</h2></div><p>Docker &middot; parallel predictions &middot; actual joins<br><strong>Cannot modify production forecasts.</strong></p></section>
+    <section class="group shadow" id="shadow"><div class="group-heading"><svg class="icon"><use href="#i-container"/></svg><h2>Isolated Shadow Evaluation</h2></div><p>Docker &middot; test forecasts against actuals<br><strong>Cannot modify production forecasts.</strong></p></section>
+    <section class="group observability" id="observability"><div class="group-heading"><svg class="icon"><use href="#i-chart"/></svg><h2>Observability</h2></div><p>Read-only checks on GitHub data &amp; Pages<br>Public reader &rarr; OpenTelemetry &rarr; Grafana</p></section>
   </section>
   <footer><div class="principle"><svg class="icon"><use href="#i-check"/></svg><span>Production serves the dashboard. Review and shadow observe independently.</span></div><div class="note">Published forecasts, issue-time evidence and finalized actuals remain distinct.</div></footer>
   <svg id="connectors" viewBox="0 0 1600 1120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -216,16 +224,18 @@
     {from:'features',to:'engine',fromSide:'bottom',toSide:'top',color:'green',label:'features'},
     {from:'engine',to:'calibration',color:'green'},
     {from:'calibration',to:'intervals',color:'green'},
-    {from:'intervals',to:'serving-artifacts',toSide:'right',color:'green',rightBypass:true},
+    {from:'calibration',to:'next-hour',fromSide:'bottom',toSide:'top',color:'green'},
+    {from:'intervals',to:'serving-artifacts',toSide:'right',toFraction:.23,color:'green',rightBypass:true},
     {from:'anomaly',to:'serving-artifacts',fromSide:'bottom',toSide:'top',toFraction:.16,color:'green'},
     {from:'metrics',to:'serving-artifacts',fromSide:'bottom',toSide:'top',toFraction:.50,color:'green'},
     {from:'reports',to:'serving-artifacts',fromSide:'bottom',toSide:'top',toFraction:.83,color:'green'},
-    {from:'serving-artifacts',to:'build',color:'blue'},
+    {from:'serving-artifacts',to:'build',fromFraction:.72,color:'blue'},
     {from:'build',to:'pages',fromSide:'top',toSide:'bottom',color:'blue',label:'deploy'},
     {from:'pages',to:'dashboard',fromSide:'top',toSide:'bottom',color:'blue',label:'HTTPS'},
     {from:'retained-evidence',to:'review',fromSide:'bottom',fromFraction:.16,toSide:'top',toFraction:.71,color:'teal',dashed:true,muted:true,label:'evidence'},
     {from:'retained-evidence',to:'research',fromSide:'bottom',fromFraction:.50,toSide:'top',toFraction:.5,color:'purple',muted:true,label:'historical data'},
-    {from:'retained-evidence',to:'shadow',fromSide:'bottom',fromFraction:.87,toSide:'top',toFraction:.31,color:'purple',muted:true,label:'snapshots + actuals'}
+    {from:'retained-evidence',to:'shadow',fromSide:'bottom',fromFraction:.87,toSide:'top',toFraction:.42,color:'purple',muted:true,label:'snapshots + actuals'},
+    {from:'serving-artifacts',to:'observability',fromSide:'bottom',fromFraction:.85,toSide:'top',toFraction:.42,color:'teal',dashed:true,muted:true,label:'public data'}
   ];
   const colors={blue:'#6b95bd',green:'#519c74',teal:'#91b0ac',purple:'#afa3bc',gray:'#a0abb6'};
   const ns='http://www.w3.org/2000/svg';

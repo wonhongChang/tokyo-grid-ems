@@ -1,10 +1,8 @@
-# AI運用レポートのガードレール
+# 旧v5運用レポートの検証ルール
 
-新規v8レポートの根拠選択と失敗時の扱いは[運用レポートタブ](ops-report-tab.md)を参照してください。以下の文章生成・翻訳のガードレールは従来形式の説明です。
+**現行のv8：** 指標の計算と本文の作成はPythonが行います。GPT-6 Lunaが選んだ根拠は、元データと照合したうえで表示します。[v8の設定と復旧](ops-report-tab.md#v8)をご覧ください。
 
-この文書は、TokyoGridEMSの日次AI運用レポートが、根拠のない説明を避けながら、運用者が信頼できる形で生成される仕組みを説明します。
-
-レポート生成器は自由会話型のチャットボットではありません。Pythonが事実と指標を計算し、OpenAIが説明文を作成し、deterministic merge layerが最終JSONを検証してからダッシュボードに表示する運用レポートパイプラインです。
+以下は、保存済みの **v5** の解説と翻訳を確認するための記録です。当時はPythonで数値を計算し、AIが書いた文章を公開前に検証していました。新規レポートにはこの処理を適用せず、過去分の再生成も行いません。
 
 言語: [English](../en/ai-report-guardrails.md) · [한국어](../ko/ai-report-guardrails.md)
 
@@ -107,33 +105,13 @@ OpenAIは自然言語の説明レイヤーを作ります。最終的な事実�
 
 ---
 
-## メンテナンスチェックリスト
+## v5の回帰テスト
 
-モデルfeature、post-processing guard、report fieldを追加または改名する場合は、次を確認します。
+過去の形式とv8の表示互換性は、テストデータと模擬応答で確認します。保存済みのレポートを上書きしたり、実際のモデルを呼び出したりする必要はありません。
 
-1. AI report feature catalogに追加する。
-2. OpenAIが別名で呼ぶ可能性がある場合はaliasを追加する。
-3. 実際にチューニング対象になる場合だけrecommendation whitelistに追加する。
-4. hypothesis filteringとrecommendation linkingのテストを更新する。
-5. AI report単体テストを実行する。
-6. 公開前に最新1日分のレポートをローカル生成して確認する。
-
-推奨テスト:
-
-```powershell
-py -3 -m pytest tests\test_ai_daily_report.py -q
-py -3 -m pytest -q
+```bash
+python -m pytest -q tests/test_ai_daily_report.py tests/test_ops_brief_dashboard.py tests/test_luna_ops_brief.py
 ```
-
-最新1日分のレポートsmoke test:
-
-```powershell
-$env:OPENAI_DAILY_REPORT_MODEL='gpt-4o-mini'
-$env:OPENAI_DAILY_REPORT_LOCALIZATION_MODEL='gpt-4o-mini'
-py -3 python\eval\ai_daily_report.py --public-dir web\public --out-dir tmp_ai_report_check --max-days 1 --languages ko,en,ja --use-openai --overwrite-existing --openai-max-calls 3
-```
-
-生成されたJSONとUIを確認し、`tmp_ai_report_check`を削除します。
 
 ---
 

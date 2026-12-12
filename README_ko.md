@@ -1,64 +1,54 @@
 # Tokyo Grid EMS
 
-TEPCO 공개 전력 데이터를 활용한 **전력 수요 예측 / 이상 탐지 / 모니터링 대시보드**
+도쿄전력 파워그리드(TEPCO)의 공개 데이터와 기상 자료를 바탕으로 **도쿄전력 관할 지역의 시간별 전력 수요**를 예측합니다. 실측이 들어오면 언제, 얼마나 예측이 빗나갔는지 확인할 수 있습니다.
 
-> [English](README.md) · [日本語](README_ja.md)
+[대시보드 열기](https://wonhongchang.github.io/tokyo-grid-ems/) · [English](README.md) · [日本語](README_ja.md)
 
-- 운영 대시보드: [https://wonhongchang.github.io/tokyo-grid-ems/](https://wonhongchang.github.io/tokyo-grid-ems/)
+EMS는 **Energy Management System**(에너지 관리 시스템)의 약자입니다. 이 프로젝트는 수요 예측과 모니터링에 초점을 두며 발전 설비나 전력망을 제어하지 않습니다.
 
----
+## 수요 예측 읽기
 
-## 프로젝트 개요
+**오늘** 탭에서 파란 선은 현재 운영 모델(Champion)의 예측, 연한 파란 띠는 이 모델의 95% 예측구간, 주황 선은 지금까지 관측된 수요입니다. TEPCO 예측이 제공되는 날에는 **TEPCO 예측** 버튼으로 비교선을 켤 수 있습니다.
 
-도쿄전력 파워그리드(TEPCO)가 공개하는 시계열 전력 데이터를 기반으로, 아래 핵심 기능을 제공하는 **자동 갱신형 정적 EMS(에너지 관리) 프로토타입**입니다.
+![공개 대시보드의 오늘 수요 곡선과 별도로 발행된 다음 한 시간 예측](docs/assets/forecast-dashboard.png)
 
-- 전력 수요 **예측** (시간별, 피크 시각/값 포함)
-- 예측 대비 **이상 패턴 탐지** (급등/급락, 잔차 드리프트, 공급 예비율 위험)
-- GitHub Pages로 공개 가능한 **정적 대시보드**
+*2026년 12월 12일 공개 화면(영어). 13:29에 발행해 13:33에 공개를 확인한 예측은 14:00부터 15:00까지의 평균 수요를 가리킵니다. 시각은 일본 표준시(JST)입니다.*
 
-> 확정 이력은 로컬 Windows/Docker ETL이 갱신합니다. GitHub Actions는 오전·보충 실행을 포함한 예약 일정으로 당일 데이터를 갱신하고 정적 대시보드를 빌드·배포합니다.
-> 따라서 **어제의 확정 이상 탐지 리포트** + **오늘/내일 예측 리포트** + **당일 실측/TEPCO 예측 비교**를 중심으로 화면을 구성합니다.
+**다음 한 시간 예측**(SD-H1-P50)은 최근 실측으로 구한 예측과 같은 시점의 Champion 예측을 평균한 값입니다. 조건을 충족한 정규 당일 갱신에서만 별도로 발행하며 일간 예측선은 바꾸지 않습니다. 대상 시간 전에 공개가 확인된 마지막 예측을 골라 **당시의 Champion**과 같은 실측을 기준으로 비교합니다.
 
----
+## 하루 예측 돌아보기
 
-## 기술 스택
+12월 11일 하루 전체로는 TEPCO가 더 정확했지만, **16시부터 19시까지 세 시간 동안은 두 예측의 정확도가 비슷했습니다.** 이 구간의 평균 절대오차는 Champion 157.1 MW, TEPCO 160.0 MW였습니다. 운영 리포트에서는 하루 평균에 가려진 시간대별 차이를 확인할 수 있습니다.
 
-| 역할 | 기술 |
-|------|------|
-| ETL / 파싱 | Python (pandas) |
-| 예측 / 이상 탐지 | Python (LightGBM + 통계 fallback, rule-based anomaly detection) |
-| 대시보드 | React + Vite |
-| 배포 | GitHub Pages (정적 JSON) |
-| 자동 갱신 | 로컬 Windows/Docker ETL + GitHub Actions 예약 intraday 갱신 및 배포 |
-| 운영 리포트 | Python v8 본문과 선택적 GPT-6 Luna 근거 선택 |
+![12월 11일 운영 리포트의 실측과 두 예측선, 시간별 과대·과소예측 막대](docs/assets/operations-report.png)
 
----
+*2026년 12월 11일 확정 실측 24시간 기준. 평균 절대오차(MAE)는 예측과 실측 차이의 절댓값을 평균한 값으로, 작을수록 정확합니다. 이날 Champion은 345.7 MW, TEPCO는 244.6 MW였습니다. 같은 시간대의 최종 공개값을 사후 비교한 결과이며, 두 예측의 발행 시점까지 일치시킨 평가는 아닙니다.*
+
+| 탭 | 확인할 수 있는 내용 |
+|---|---|
+| 어제 | 실측 곡선과 수요 급변, 예측 오차의 쏠림, 예비율 관련 알림 |
+| 오늘 | 당일 잠정 실측, 예측구간과 피크, 다음 한 시간 예측 및 발행 이력 |
+| 내일 | 다음 날의 시간별 예측과 예상 피크 |
+| 검증 | 날짜별 성능 추이, 같은 시점에 확보한 두 예측의 비교, 과거 자료를 이용한 백테스트 |
+| 운영 리포트 | 하루 수요 변화, 오차가 컸던 시간, 전일과의 차이 및 추가로 확인할 근거 |
+
+상태바의 **공개 데이터 갱신 시각**과 **일간 실측 확정일**은 서로 다릅니다. 오늘의 잠정 실측은 나중에 수정될 수 있습니다.
 
 ## 아키텍처
 
-![Tokyo Grid EMS Architecture](docs/assets/tokyo-grid-ems-architecture.png)
+![TEPCO와 기상 자료를 예측·보정한 뒤 GitHub Pages에 게시하고 별도로 검증·관측하는 구조](docs/assets/tokyo-grid-ems-architecture.png)
 
-- **ETL**: 로컬 Windows 실행 제어가 Docker ETL을 구동하여 TEPCO 확정 이력과 피처를 갱신하고 정적 산출물을 data 브랜치에 게시합니다.
-- **Intraday / 배포**: GitHub Actions 예약 실행이 당일 실측과 보정 예측을 갱신하며, 정적 빌드가 JSON과 React/Vite 대시보드를 GitHub Pages로 제공합니다.
-- **리포트 / 검증**: 일일 지표와 선택적 AI 해설은 운영을 지원합니다. Review Evidence Bundle, replay, 격리된 shadow 평가는 production serving과 분리하여 근거를 분석합니다.
+[구조도 원본 확대](docs/assets/tokyo-grid-ems-architecture.png) · [설명과 편집용 소스](docs/architecture/tokyo-grid-ems-architecture.md)
 
-[아키텍처 설명과 편집용 소스](docs/architecture/tokyo-grid-ems-architecture.md)
-
----
-
-## 대시보드 화면 구성
-
-정규 당일 발행에서는 기존 Champion 선을 유지하고 **다음 한 시간** 카드에 SD-H1-P50을 별도로 표시한다. 대상 구간과 기록 시각은 JST이며, 이력에서 같은 발행의 Champion 및 관측 실측과 비교할 수 있다.
-
-상태바는 갱신 시각과 데이터 취득 상황을 표시합니다.
-
-| 탭 | 내용 |
+| 단계 | 역할과 기술 |
 |---|---|
-| 어제 | 전날 실측과 급등·급락, 잔차 드리프트, 예비율 위험 이벤트 |
-| 오늘 | 시간별 예측, 예측 구간, 실측, 피크 예상 |
-| 내일 | 다음날 시간별 예측, 예측 구간, 피크 예상 |
-| 검증 | 일일 지표, 모델·TEPCO 비교, LightGBM 백테스트 |
-| 운영 리포트 | 하루 수요가 어떻게 움직였고, 전일보다 정확해졌는지, 시간대별로 어느 예측이 더 가까웠는지 읽습니다. 주요 결과에서 원래 근거와 재현 검증 질문으로 이동할 수 있습니다. |
+| 수집·가공·저장(ETL) | Windows에서 Docker를 실행해 TEPCO 월별 ZIP의 확정 이력을 갱신합니다. Python과 pandas로 수요와 기상청(JMA) 자료를 정리하고, Open-Meteo로 습도·과거 자료를 보완합니다. |
+| 예측·이상 탐지 | LightGBM으로 수요를 예측하고 필요하면 통계 모델로 대체합니다. 당일에는 최근 예측 오차를 반영해 보정하고 수요 급변과 예비율 등을 규칙에 따라 점검합니다. |
+| 당일 갱신·배포 | GitHub Actions가 당일 CSV와 오늘·내일 예측을 갱신합니다. `data` 브랜치의 JSON과 React/Vite 화면을 GitHub Pages에 배포하므로 별도 예측 API 서버가 필요 없습니다. |
+| 배포 복구 | 데이터 게시 후 Pages 배포만 실패하면 자동 복구 경로가 배포 조건을 충족한 최신 버전을 찾아 예측 재계산 없이 배포합니다. |
+| 운영 리포트 | Python이 세 언어의 수치와 본문을 생성합니다. 선택적으로 GPT-6 Luna가 확인할 근거를 고르고 Python이 검증합니다. |
+| 독립 검증 | Review Bundle은 발행 당시 자료를 정리합니다. 리플레이로 과거 실행을 재현하고, 별도의 Shadow 평가로 공개 예측을 바꾸지 않고도 다른 모델을 시험합니다. |
+| 관측 | 별도의 읽기 전용 프로그램이 공개 데이터와 Pages의 갱신 시각, 확정 실측 기준의 예측 성능을 확인합니다. OpenTelemetry를 거쳐 로컬 Grafana에 표시하며 예측 실행에는 관여하지 않습니다. |
 
 ---
 
@@ -86,8 +76,10 @@ TEPCO 공개 전력 데이터를 활용한 **전력 수요 예측 / 이상 탐�
 │   │   └── quality_gate.py     # 품질 검사
 │   ├── forecast/              # 수요 모델, 보정, 예측 구간
 │   ├── anomaly/               # 이상 탐지
-│   └── eval/                  # 지표, 리포트, replay, Review Bundle, challenger 도구
+│   ├── eval/                  # 지표, 리포트, replay, Review Bundle, challenger 도구
+│   └── observability/         # 공개 데이터 관측용 Reader
 ├── scripts/                   # 로컬 실행 제어, 데이터 복원, 게시
+├── ops/observability/         # 독립 관측 스택과 Grafana 대시보드
 ├── docker/                    # 격리된 shadow 런타임 이미지
 ├── docker-compose.yml         # 로컬 ETL 및 독립 shadow 서비스
 ├── web/                        # React/Vite 대시보드
@@ -108,7 +100,7 @@ TEPCO 공개 전력 데이터를 활용한 **전력 수요 예측 / 이상 탐�
 
 ### 대시보드 미리보기
 
-Git, Python 3, Node.js를 설치한 뒤 repository root에서 실행합니다.
+Git, Python 3, Node.js를 설치한 뒤 저장소 루트에서 실행합니다.
 
 ```bash
 python scripts/restore_public_from_data_branch.py
@@ -117,11 +109,13 @@ npm ci
 npm run dev
 ```
 
-복원 명령은 `web/public/`을 게시된 `origin/data` 내용으로 교체합니다. 미게시 로컬 산출물이 있다면 먼저 보존해야 합니다. 이 미리보기는 ETL이나 OpenAI 호출을 실행하지 않습니다.
+이 명령은 `web/public/`을 `origin/data`의 내용으로 교체합니다. 게시하지 않은 로컬 파일은 먼저 보존하세요. ETL이나 OpenAI 호출은 실행하지 않습니다.
+
+**공개 화면과의 차이:** Pages 빌드 과정에서 `status.json`에 H1 발행 정보(`hourlyNext`)와 확인 가능한 예측 생성 시각(`forecastBuiltAt`)을 덧붙입니다. 데이터만 복원한 로컬 화면에는 다음 한 시간 카드나 생성 시각이 없을 수 있습니다.
 
 ### 운영 ETL 실행과 게시
 
-Windows 호스트 스크립트에는 Docker Desktop, `py` launcher의 Python 3.14, Git 인증과 workflow dispatch 인증이 필요합니다. Repository root에서 실행합니다.
+Windows에서 실행하려면 Docker Desktop, `py`로 실행 가능한 Python 3.14, Git 인증 및 GitHub Actions 실행 권한이 필요합니다. 아래 명령은 실제로 데이터를 게시하므로 미리보기 용도로는 사용하지 마세요.
 
 ```powershell
 # 최초 수동 실행: 확정 이력 ETL이 필요한 경우 이미지 빌드
@@ -131,7 +125,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\local_etl.ps1 -Build
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\local_etl.ps1 -Publish -AllowOffSchedule
 ```
 
-호스트는 게시된 데이터·모델 상태를 복원하고, 전날 실측이 미확정이면 Docker ETL을 실행한 뒤 산출물 검증·게시와 배포/intraday dispatch를 수행합니다. 전날 실측이 이미 확정되었다면 이력 ETL은 건너뛰고 누락된 v8 리포트만 기존 본문 재생성 없이 복구할 수 있습니다. `-AllowOffSchedule`은 오전 예약 시간 밖의 수동 실행을 허용합니다. 게시에는 컨테이너가 아닌 호스트의 Git 인증을 사용합니다.
+호스트가 게시된 데이터와 모델 상태를 복원합니다. 전날 실측이 미확정이면 Docker로 과거 데이터를 갱신하고, 결과 검증과 게시를 거쳐 배포 및 당일 갱신을 요청합니다. 이미 확정됐다면 과거 데이터 처리는 건너뛰고 누락된 v8 리포트만 복구할 수 있습니다. `-AllowOffSchedule`은 오전 예약 시간 밖의 수동 실행을 허용합니다. 게시에는 컨테이너가 아닌 호스트의 Git 인증을 사용합니다.
 
 Python만으로 로컬 산출물을 다시 만들려면 `requirements.txt`를 설치한 뒤 `python python/etl/fetch_tepco.py`, `python python/etl/run_batch.py --input data/raw --out web/public`을 순서대로 실행합니다. 모델·상태 산출물을 복원하지 않은 새 환경에서는 배포된 Champion의 재현을 보장하지 않습니다.
 
@@ -147,28 +141,29 @@ Python만으로 로컬 산출물을 다시 만들려면 `requirements.txt`를 �
 
 | 파일 | 내용 |
 |------|------|
-| `status.json` | 전체 상태 (최종 업데이트, 오늘/내일 예측 요약) |
+| `status.json` | 공개 데이터 갱신 시각, 확정 실측 범위, 오늘·내일 예측 요약. Pages에서는 H1 발행 상태와 이력도 제공 |
 | `alerts/YYYY-MM-DD.json` | 이상 탐지 이벤트 목록 |
 | `forecast/YYYY-MM-DD.json` | 시간별 예측값 + 예측 구간(95/99%) |
-| `actual/YYYY-MM-DD.json` | 시간별 실적값 (당일 실시간 포함) |
-| `metrics/forecast_accuracy.json` | TEPCO 최신 게시값 기준 운영 참고치. 공식 동일 vintage 비교에는 사용하지 않음 |
-| `metrics/forecast_vintage_accuracy.json` | 동일 capture·lead-time으로 맞춘 모델/TEPCO 평가 |
-| `reports/daily/*.json` | 검증 탭에 표시하는 전날 운영 리포트 |
+| `actual/YYYY-MM-DD.json` | 시간별 수요. 23시 실측 미공개 시 `actualMw`에 TEPCO 예측이 들어갈 수 있습니다. `actualSource=tepco_forecast_fallback`은 관측 실측이 아닙니다. |
+| `ops/hourly-next/` | 다음 한 시간 예측의 발행 기록과 같은 실행 시점의 Champion 대조값 |
+| `metrics/forecast_accuracy.json` | TEPCO와 자체 모델의 최종 공개값을 사후 비교한 운영 참고 지표 |
+| `metrics/forecast_vintage_accuracy.json` | 같은 시점에 두 예측을 확보하고 대상 시간까지 남은 시간도 맞춘 비교 |
+| `reports/daily/*.json` | 검증 탭에서 사용하는 일일 요약 |
 | `reports/ai/daily/{ko,en,ja}/*.json` | 날짜별 Python 본문과 선택적으로 검증된 근거 |
-| `forecast_snapshots/`, `reports/internal/` | 검토용 예측 vintage, 보정 단계와 진단 근거. UI에서는 직접 링크하지 않음 |
+| `forecast_snapshots/`, `reports/internal/` | 발행 시점별 예측, 보정 단계, 진단 자료. 화면에서 직접 링크하지 않습니다. |
 
 백테스트·replay·승격 산출물은 [모델 운영 명세](docs/ko/model-operations-spec.md)에 정리되어 있습니다. 특히 `model_contract_comparison.json`은 명시적인 승격 도구가 작성하며 매 ETL에서 재생성하지 않습니다. `internal`이라는 이름은 접근 제어를 뜻하지 않으며 정적 배포에 포함될 수 있습니다.
 
-> 타임스탬프는 전 산출물에서 `Asia/Tokyo (+09:00)` 기준 ISO 8601로 출력합니다.
+> 대상 시간은 일본 표준시(JST, UTC+09:00) 기준입니다. 원본의 1만 kW는 10 MW입니다.
 
-### AI 운영 리포트 동작
+### 운영 리포트 생성 방식
 
-- v8은 Python이 운영 판정과 세 언어의 필수 본문을 생성합니다. Intraday/status-only 실행은 리포트를 생성하지 않습니다.
-- GPT-6 Luna(none / 4000)는 대상일에 최대 한 번 근거를 선택하고 세 언어가 결과를 공유합니다. 선택이 없거나 호출에 실패해도 필수 본문은 유지됩니다.
+- v8에서는 Python이 지표를 계산하고 판정과 한·영·일 본문을 작성합니다. `--status-only`는 검증 탭의 일일 요약을 갱신하지만 v8 리포트는 만들지 않습니다.
+- 선택 기능을 켜면 GPT-6 Luna(`none` / `4000`)에 날짜당 최대 한 번 근거 선택을 요청합니다. Python이 확인한 결과만 세 언어가 공유합니다. 호출이 실패하거나 선택이 없어도 필수 본문은 남습니다.
+- 이전 v5는 AI가 작성한 영문을 번역하는 방식이었습니다. 두 버전 모두 수요 예측을 바꾸지 않습니다.
 - ETL에서 사용하려면 실행 전에 `TOKYO_GRID_EMS_OPENAI_API_KEY`와 `OPENAI_DAILY_REPORT_AUTO_ENABLE=true`를 설정합니다. 전용 리포트 CLI는 대신 `--use-openai`를 받습니다. `.env`나 키는 커밋하지 않으며 프로젝트 리포트에 일반 런타임 변수 `OPENAI_API_KEY`를 사용하지 않습니다.
-- 기존 v5의 자유 서술·번역 방식은 현재 v8 생성 방식이 아닙니다. 어느 쪽도 예측을 변경하지 않습니다.
 
-활성화 예시, 재시도 예산, timeout과 리포트 전용 복구는 [운영 리포트 설정과 비용 제어](docs/ko/ops-report-tab.md)를 참고하세요.
+[v8 설정·비용·누락 리포트 복구](docs/ko/ops-report-tab.md#v8) · [이전 v5 리포트의 검증 규칙](docs/ko/ai-report-guardrails.md)
 
 ---
 
@@ -180,7 +175,6 @@ Python만으로 로컬 산출물을 다시 만들려면 `requirements.txt`를 �
 - [모델 승격 및 성능 저하 Champion 정책](docs/ko/model-promotion-policy.md)
 - [운영 Runbook](docs/ko/operations-runbook.md)
 - [공개 관측 운영 가이드](ops/observability/README.md): 독립 OpenTelemetry Reader가 공개 산출물을 로컬 Grafana에 표시합니다. 예약 ETL의 계측을 켜지는 않습니다.
-- [모델 점검 기록](docs/ko/model-reviews/README.md)
 - 모델 점검 도구: [근거 패키지와 읽기 전용 CLI](docs/ko/review-bundle-cli.md), [검증 요약](docs/ko/review-bundle-validation.md)
 - 실험용 [학습형 intraday challenger와 격리된 shadow 평가](docs/ko/learned-intraday-challenger.md)
 - 독립 [Docker multi-challenger shadow 서비스](docs/ko/docker-intraday-shadow.md)
@@ -189,32 +183,23 @@ Python만으로 로컬 산출물을 다시 만들려면 `requirements.txt`를 �
 - [모델 평가 리포트](docs/ko/model-evaluation.md)
 - [이상탐지 기준](docs/ko/anomaly-criteria.md)
 - [운영 리포트 탭 설명](docs/ko/ops-report-tab.md)
-- [AI 운영 리포트 가드레일](docs/ko/ai-report-guardrails.md)
 - [JSON 스키마 계약](docs/ko/json_schema.md)
 
 ---
 
-## 모델 개선 이력
+## 주요 개발 이력
 
-선별된 최근 운영 개선:
+| 시기(JST) | 주요 변경 |
+|---|---|
+| 2026-05 | 프로젝트를 시작하고 LightGBM을 도입했습니다. 발행 시점별 예측을 보존하고 Windows에서 Docker로 과거 데이터를 갱신하기 시작했습니다. |
+| 2026-08 | 같은 발행 조건의 예측 비교를 도입하고, [v14-r2를 운영 모델로 승격](docs/ko/model-improvements/model-improvement-2026-08-21-v14-r2-source-robust-day-ahead.md)했습니다. |
+| 2026-09 – 2026-10 | [주말 저녁 보정](docs/ko/model-improvements/model-improvement-2026-09-21-observed-evening-recovery.md)을 개선하고, 발행 당시 자료를 읽는 Review Bundle과 격리된 Shadow 평가를 추가했습니다. |
+| 2026-11-10 | 공개 데이터와 Pages의 갱신 상태를 OpenTelemetry로 관측하기 시작했습니다. |
+| 2026-11-26 | 한국어·영어·일본어 v8 운영 리포트를 도입했습니다. |
+| 2026-11-28 – 29 | Pages 자동 복구와 별도 H1 발행을 추가하고, 리포트에서 시간별 오차를 시각화했습니다. |
+| 2026-12-12 | 자체 모델 예측을 기본으로 표시하고 TEPCO 예측은 비교가 필요할 때 선택하도록 바꿨습니다. |
 
-- [2026-09-21 실측 회복을 고려한 주말 저녁 잔차 감쇠](docs/ko/model-improvements/model-improvement-2026-09-21-observed-evening-recovery.md)
-- [2026-09-13 관측 근거 기반 주말 아침 shape floor·AI 리포트 근거 수정](docs/ko/model-improvements/model-improvement-2026-09-13-observed-weekend-shape-support.md)
-- [2026-09-11 모델 점검·연속 하락 복원 완화·replay origin 수정](docs/ko/model-improvements/model-improvement-2026-09-11-review-and-sustained-decline.md)
-
-전체 날짜순 로그: [docs/ko/model-improvements/README.md](docs/ko/model-improvements/README.md)
-
----
-
-## 로드맵
-
-| 페이즈 | 내용 | 상태 |
-|---------|------|------|
-| Phase 1–3 | ETL / 예측 / 이상 탐지 / 대시보드 | ✅ 완료 |
-| Phase 4 | GitHub Pages 자동 배포 | ✅ 완료 |
-| Phase 5-A | LightGBM 예측 모델 | ✅ 운영 반영 |
-| Phase 5-B | JMA 실측·예보 + Open-Meteo 습도·이력 보조 | ✅ 운영 반영 |
-| Phase 6 | 검증 탭 / 백테스트 / TEPCO 비교 | ✅ 완료 |
+[과거 모델 개선 기록](docs/ko/model-improvements/README.md) · [모델 점검 기록](docs/ko/model-reviews/README.md)
 
 ---
 

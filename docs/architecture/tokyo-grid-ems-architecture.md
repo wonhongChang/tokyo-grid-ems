@@ -1,51 +1,31 @@
 # Tokyo Grid EMS Architecture
 
-Verified against current repository revision: `ae9c4911cbe2f8bb7f9e54bbf415569d986d8d75`
+Verified against current repository revision: [`35e16c3582`](https://github.com/wonhongChang/tokyo-grid-ems/commit/35e16c35824503a907cd4f6e81068703c8241fe9) · 2026-12-12 JST
 
-- [Editable HTML](tokyo-grid-ems-architecture.html)
-- [Architecture PNG](../assets/tokyo-grid-ems-architecture.png)
-- HTML canvas: 1600 x 1120 CSS px
-- PNG: 3200 x 2240 px
+[English](#english) · [한국어](#한국어) · [日本語](#日本語) · [Editable HTML](tokyo-grid-ems-architecture.html) · [PNG, 3200 × 2240](../assets/tokyo-grid-ems-architecture.png)
 
-![Tokyo Grid EMS Architecture](../assets/tokyo-grid-ems-architecture.png)
+![Forecasting and delivery from TEPCO and weather inputs, with independent review, research, shadow evaluation and monitoring](../assets/tokyo-grid-ems-architecture.png)
 
-## System Overview
+## English
 
-Tokyo Grid EMS는 TEPCO 수요 데이터와 기상 데이터를 정규화하고, 저장된 LightGBM champion의 예측에 운영 보정과 prediction interval calibration을 적용한다. 이상 탐지, 성능 지표와 일일 리포트는 예측 및 실측/보존 근거를 사용하는 병렬 운영 기능이다. 서비스 산출물은 GitHub Actions의 정적 빌드를 거쳐 GitHub Pages와 React/Vite 대시보드에 제공된다.
+- **Inputs and execution.** A Windows host restores the published state, runs the historical ETL in Docker and publishes the results. Scheduled GitHub Actions use `--status-only` to refresh provisional observations and forecasts for today and tomorrow. Both use Japan Standard Time and MW internally.
+- **Two outputs.** The LightGBM Champion produces the daily curve, with corrections and calibrated prediction intervals. On eligible same-day runs, SD-H1-P50 averages the Champion’s next-hour value with a direct estimate based on completed hours. It records both the result and its comparator before the target hour. This separate forecast never updates the daily curve, its intervals or next-day state.
+- **Delivery and recovery.** GitHub Actions builds the static site from code and a specific `data` revision. The Pages build adds H1 history and publication checks to `status.json`; restoring the data branch alone can look different. If enabled, Pages recovery can publish the latest eligible revision without repeating ETL. Python writes the v8 report, optionally using a verified evidence selection from GPT-6 Luna.
+- **Evidence and monitoring.** The diagram separates uses, not access permissions. Snapshots and diagnostics may also be public. The build removes ETL binary state. Review and replay examine issue-time evidence; shadow forecasts stay isolated. A read-only public reader checks GitHub data and Pages. OpenTelemetry sends metrics to Prometheus and traces to Tempo for local Grafana dashboards. This does not enable instrumentation inside scheduled ETL.
 
-녹색 production 영역이 주 서비스 경로다. 하단 Review, Research, Shadow는 별도의 지원 기능이며 자동으로 운영 예측을 변경하는 경로가 아니다. 모델 버전, 연구 후보명, 현재 가동/승격 상태는 이 메인 구조도의 범위에서 제외했다.
+## 한국어
 
-## Connections and Boundaries
+- **입력과 실행.** Windows 호스트가 공개된 상태를 복원하고 Docker에서 과거 실적을 갱신한 뒤 결과를 게시합니다. GitHub Actions의 예약 실행은 `--status-only`로 당일 잠정 실측과 오늘·내일 예측을 갱신합니다. 내부 기준은 일본 표준시와 MW입니다.
+- **두 가지 예측.** 일간 곡선은 운영 모델인 LightGBM Champion의 예측에 보정과 예측구간 조정을 적용한 결과입니다. 정규 당일 발행 조건을 만족하면 SD-H1-P50이 다음 한 시간의 Champion 예측과 완료된 시간의 실측으로 구한 별도 예측을 평균합니다. 대상 시간 전에 이 값과 당시 Champion 값을 함께 기록합니다. 일간 예측선과 구간, 다음 날의 예측 상태는 바뀌지 않습니다.
+- **배포와 복구.** GitHub Actions가 코드와 특정 `data` 버전으로 정적 사이트를 빌드합니다. Pages용 `status.json`에는 H1 이력과 공개 확인 정보가 추가되므로 로컬에서 데이터만 복원한 화면과 다를 수 있습니다. 자동 복구를 켜면 배포 실패 시 ETL을 반복하지 않고 조건을 충족하는 최신 버전을 배포할 수 있습니다. v8 본문은 Python이 작성하며, GPT-6 Luna가 선택한 근거는 검증을 거쳐 선택적으로 사용합니다.
+- **검증과 관측.** 그림의 화살표는 사용 목적을 구분하며 접근 권한을 뜻하지 않습니다. 발행 당시 스냅샷과 진단 자료도 공개될 수 있습니다. 빌드에서는 ETL용 바이너리 파일을 제외합니다. 리뷰와 리플레이는 발행 당시 자료를 확인하고, Shadow 예측은 운영과 분리합니다. 별도 읽기 전용 프로그램이 GitHub 데이터와 Pages를 확인합니다. OpenTelemetry를 통해 지표는 Prometheus에, 실행 추적 정보는 Tempo에 보내고 로컬 Grafana에서 봅니다. 예약 ETL의 내부 계측은 별개입니다.
 
-### Serving and Evidence
+## 日本語
 
-정규 발행에는 Champion 출력과 같은 시점의 완료 실측만 읽는 SD-H1-P50 분기가 있다. 별도 발행 원장 → Pages 상태 → 다음 한 시간 카드로 연결되며, 원장에서 Champion 선·잔차·다음날 상태로 돌아가는 경로는 없다. D-1 및 추가 갱신 preview는 이 분기를 사용하지 않는다.
-
-하나의 산출물 카드 안에 두 역할을 나누었다.
-
-- **Serving / public artifacts:** forecast, actual, alerts, metrics, reports. 카드의 delivery 쪽에 배치하고 `GitHub Actions -> GitHub Pages -> React / Vite dashboard` 연결을 이 영역에서 시작한다.
-- **Retained evidence:** issue-time snapshots와 calibration stages. 하단 Review / Research / Shadow로 향하는 연결을 이 영역에서 시작한다. ETL state는 실측 확정 여부를 해석하는 운영 문맥이지 immutable issue-time snapshot 자체는 아니다.
-
-**Arrows show logical delivery and evidence-consumption paths, not a deployment allowlist or access-control boundary.**
-
-현재 `.github/workflows/deploy.yml`은 `data` branch를 `web/public`에 복원할 때 `.git`만 제외한다. Vite build에도 retained snapshots를 별도로 제거하는 repository 설정이 없다. 따라서 `web/public`에 보존된 snapshot 및 calibration 근거 일부도 정적 배포 패키지에 포함될 수 있다. 그림의 연결 분리는 주 사용 목적을 구별할 뿐, retained evidence가 비공개이거나 Pages 배포에서 제외된다는 뜻은 아니다.
-
-운영 지표와 검토는 serving actuals/metrics도 함께 사용한다. 하단 연결은 모든 파일별 의존성을 나열한 것이 아니라 보존 근거를 읽는 대표 경로다.
-
-### Scheduled Orchestration
-
-TEPCO와 Weather만 Data sources에 둔다. Windows Task Scheduler/host orchestration/Docker ETL, GitHub Actions의 intraday와 build/deploy는 독립된 실행 제어 영역이다. 회색 점선 `scheduled runs`는 Data ingestion 진입점에 연결한다. 이는 pipeline 실행을 시작한다는 의미이며 모든 실행이 같은 historical fetch를 수행한다는 뜻은 아니다.
-
-Historical ETL의 host orchestration은 데이터 복원, Docker ETL, publish와 workflow dispatch를 맡는다. Scheduled intraday는 `run_batch.py --status-only` 경로에서 관측/예측/산출물을 갱신한다. Docker ETL 컨테이너만 실행하는 것과 host의 전체 publish 절차는 구분된다.
-
-### Production Detail
-
-- Normalization은 JST 및 MW 기준을 다루며, historical TEPCO 품질 검사는 해당 수요 데이터의 완전성을 확인한다. 모든 입력원에 동일한 validator가 적용되는 것은 아니다.
-- 저장된 호환 LightGBM 모델이 base/day-ahead quantile 예측을 생성한다. 당일 residual 보정과 보정 후 prediction interval은 별도 기능이다.
-- Anomaly, metrics, reports는 예측 생성을 승인하는 직렬 gate가 아니다. 세 카드의 출력은 serving artifacts로 모이며, 보정된 예측에는 별도 직접 연결이 있다.
-- Optional AI narrative는 일일 리포트 기능에만 속한다. LLM이 수요 예측이나 production 보정을 담당한다는 의미가 아니다.
-- Review Bundle은 deterministic evidence 준비와 selective read-only 검토를 지원한다. Replay 계산 및 모델 연구와는 역할이 다르다.
-- Isolated Shadow Evaluation은 별도 Docker 저장 공간에서 예측과 실측을 연결한다. Production forecast로 쓰는 경로는 없다.
+- **入力と実行。** Windowsホストで公開済みの状態を復元し、Dockerで過去の実績を更新して結果を公開します。GitHub Actionsの定期実行では `--status-only` を使い、当日の暫定実績と今日・明日の予測を更新します。内部では日本標準時とMWを使用します。
+- **2種類の予測。** 日別の予測線は、運用モデルであるLightGBM（Champion）の予測を補正し、予測区間を調整したものです。所定の条件を満たす当日の定期更新では、次の1時間のChampionの予測値と、集計済みの実績から直接推定した値を平均します。このSD-H1-P50の予測値と比較用のChampionの値を対象時間の開始前に記録します。日別の予測線や予測区間、翌日の予測に使う状態は変更しません。
+- **配信と復旧。** GitHub Actionsがコードと特定の `data` リビジョンから静的サイトをビルドします。Pages向けの `status.json` にはH1の履歴と公開確認情報を追加するため、データだけを復元した画面とは異なる場合があります。自動復旧を有効にすると、配信の失敗時にETLを繰り返さず、条件を満たす最新版を配信できます。v8本文はPythonで作成し、必要に応じてGPT-6 Lunaが選んだ根拠を検証して使用します。
+- **検証と監視。** 図の矢印は用途の違いを示し、アクセス権を表すものではありません。発行時点のスナップショットや診断データも公開される場合があります。ビルド時にはETL用のバイナリを除外します。レビューとリプレイでは発行時点の資料を使い、シャドー予測は運用から分離します。読み取り専用の処理でGitHubのデータとPagesを確認し、OpenTelemetry経由で指標をPrometheusへ、トレースをTempoへ送ります。表示にはローカルのGrafanaを使用します。定期ETLの内部計測は別の機能です。
 
 ## Repository Evidence
 
@@ -55,27 +35,22 @@ Historical ETL의 host orchestration은 데이터 복원, Docker ETL, publish와
 | Normalization / quality / cache | `python/tepc_parser.py`, `python/etl/quality_gate.py`, `run_batch.py` |
 | Feature preparation / forecast engine | `python/forecast/feature_builder.py`, `lgbm_model.py` |
 | Calibration / intraday / intervals | `python/forecast/same_regime_calibration.py`, `adjustment.py`, `intraday_correction.py`, `interval_calibration.py`, `rolling_interval_calibration.py` |
-| Anomaly / metrics / reports | `python/anomaly/detector.py`, `python/eval/forecast_accuracy.py`, `forecast_vintage_accuracy.py`, `daily_operation_report.py`, `ai_daily_report.py` |
+| Next-hour issue and Pages history | `python/forecast/hourly_next.py`, `scripts/hourly_delivery.py`, `web/src/components/NextHour.tsx` |
+| Anomaly / metrics / reports | `python/anomaly/detector.py`, `python/eval/forecast_accuracy.py`, `forecast_vintage_accuracy.py`, `daily_operation_report.py`, `ai_daily_report.py`, `luna_brief/dashboard.py` |
 | Serving artifacts / retained evidence | `python/etl/run_batch.py`, `scripts/publish_data_branch.py` |
 | Local orchestration | `scripts/register_local_etl_task.ps1`, `local_etl.ps1`, `docker-compose.yml` |
 | Intraday / static delivery | `.github/workflows/intraday.yml`, `deploy.yml`, `etl.yml` |
-| Dashboard | `web/src/App.tsx`, `web/src/hooks/useFetch.ts`, `web/vite.config.ts` |
+| Pages recovery and artifact checks | `.github/workflows/pages-recovery.yml`, `scripts/pages_release.py`, `scripts/public_artifact_security.py` |
+| Dashboard | `web/src/App.tsx`, `web/src/components/ForecastChart.tsx`, `web/src/components/OperationsBrief.tsx`, `web/vite.config.ts` |
 | Review Bundle / read-only validation | `python/eval/review_bundle/`, `python/eval/operational_replay.py` |
 | Research / isolated shadow | `python/eval/intraday_challenger/`, `docker/shadow.Dockerfile`, `docker-compose.yml` |
+| Public observability | `python/observability/public.py`, `ops/observability/compose.yml`, `ops/observability/collector.yml`, [runbook](../../ops/observability/README.md) |
 
 Paths are relative to repository root; abbreviated filenames in a row share the preceding directory.
 
-## Rendering and Scope
+## Export
 
-HTML/CSS Grid와 Flexbox가 주요 영역을 배치하며, inline SVG는 아이콘과 카드 경계에 맞춘 연결선을 표현한다. Production을 중앙에 강조하고 data sources와 delivery를 양옆에 배치했다. Review, Research, Shadow는 하단의 별도 지원 영역이다.
-
-외부 폰트/CDN/이미지/API 없이 오프라인 Chromium에서 HTML을 렌더하여 PNG로 export했다. 텍스트 overflow, 카드 overlap 및 관계없는 카드의 connector 관통 검사에서 문제가 없었다. PNG를 직접 확인했고, 1000 px 폭 축소에서도 주요 제목과 서비스 경로를 확인했다. 작은 provenance/보조 문구는 고해상도 원본에서 읽는 것이 적합하다.
-
-README용 PNG는 `docs/assets/tokyo-grid-ems-architecture.png` 한 파일로 관리한다. 편집용 HTML과 이 설명 문서는 `docs/architecture/`에 둔다. 이전 이미지 버전은 Git history로 확인할 수 있다.
-
-### Export
-
-Repository root에서 Playwright와 Chromium이 설치된 로컬 환경으로 다음 예시를 실행한다. 렌더링은 외부 리소스를 필요로 하지 않으며, PNG는 HTML의 `#poster` 요소를 캡처한다.
+The offline HTML uses CSS Grid for layout and inline SVG for connectors and icons. Export the 1600 × 1120 CSS-pixel poster at 2× from the repository root with Playwright and Chromium. All three READMEs use the same PNG. The dashboard screenshots are separate captures of the live site, not part of this export.
 
 ```javascript
 const { chromium } = require('playwright');
@@ -98,5 +73,3 @@ const path = require('node:path');
   await browser.close();
 })();
 ```
-
-Forecast, ETL, 모델, workflow, scheduler, serving policy와 Docker runtime은 이미지 갱신 범위에 포함되지 않는다.

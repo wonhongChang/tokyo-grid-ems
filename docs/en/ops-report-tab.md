@@ -18,13 +18,47 @@ A reading suggestion is credited to **GPT-6 Luna** only if the archived selectio
 
 The same actual, forecast, issue and calibration artifacts support the [read-only Review Bundle](review-bundle-cli.md) and [challenger research](learned-intraday-challenger.md). For the recurring 16–18 JST bias on November 26, first fix the data revision, actual cutoff and source paths from the report. In a bundle that includes that date, use `hour-review @query --scope primary --date 2026-11-26 --hours 16,17,18 --expand-provenance` with the documented CLI. Compare unchanged and opposite-sign days at matched positive lead; examine raw/pre/post only within the same run. A later recalculation is not an original issue. If the issue or its inputs are missing, leave causal attribution open. The report’s canonical JSON fingerprint is not the bundle’s file-byte hash. Viewing the report does not run a replay or change retention.
 
-## Reading older reports
+## v8
 
-The sections below describe the archived narrative format.
+### Generation and cost
 
-The Ops Report tab provides a daily operational explanation of the previous day's power-demand forecast. The Validation tab focuses on quantitative metrics such as MAE, WAPE, and RMSE; the Ops Report tab explains **why the errors happened**, **which calibration layers may be related**, and **what should be reviewed next**.
+- **Python owns the report and verdict.** A `--status-only` run can refresh the Validation tab’s `reports/daily/` summaries without generating a v8 Ops Report.
+- **Optional assistance:** Regular ETL requires both `TOKYO_GRID_EMS_OPENAI_API_KEY` and `OPENAI_DAILY_REPORT_AUTO_ENABLE=true` to enable calls. Keep credentials and the local `.env` out of Git.
+- By default, only the latest target date is eligible. The report needs a full day of evidence, an eligible comparison of forecast vintages or curve shapes, allowed languages and remaining budget. GPT-6 Luna (`gpt-6-luna`, `none`, up to 4,000 output tokens) receives at most one request per date with no automatic retry. `OPENAI_DAILY_REPORT_TIMEOUT_SECONDS` defaults to 90 seconds.
+- The shared run budget (`OPENAI_DAILY_REPORT_MAX_CALLS_PER_RUN`, default 2) is a ceiling, not a two-call workflow. Python verifies and accepts at most one observation for all three languages. There is no separate translation call. A skipped request, no selection and a failed request are distinct from a missing report.
 
----
+### Recovering missing reports
+
+With existing daily evidence, run this from the repository root to fill missing reports **without API calls**. This writes local files and indexes. It is not a read-only preview and does not run ETL or publish anything.
+
+```bash
+python -m python.eval.ai_daily_report --public-dir web/public --languages ko,en,ja --no-openai
+```
+
+Unlike ETL, the dedicated CLI may make calls if a key is present and neither flag is specified. Replace `--no-openai` with `--use-openai` only when charges are intended. The Windows host has a separate recovery path for finalized prior-day data and passes `--use-openai --openai-max-calls 2`.
+
+The default path preserves archived daily files. A failed optional request does not trigger a rewrite of a complete v8 report. If a language is missing, recovery verifies the retained inputs and selection before reusing them without another call. A mismatch blocks repair for that date.
+
+[Generation rules](../../python/eval/ai_daily_report.py) · [Evidence checks and language sharing](../../python/eval/luna_brief/dashboard.py) · [Windows recovery](../../scripts/local_etl.ps1)
+
+## JSON Paths
+
+```text
+web/public/reports/ai/daily/index.json
+web/public/reports/ai/daily/ko/index.json
+web/public/reports/ai/daily/en/index.json
+web/public/reports/ai/daily/ja/index.json
+web/public/reports/ai/daily/{locale}/YYYY-MM-DD.json
+```
+
+The root `reports/ai/daily/YYYY-MM-DD.json` path remains the Korean report for backward compatibility.
+
+## Reading archived v5 reports
+
+The archived narrative format used English generation and translation. Its hypotheses and recommendations are not findings of causation. The workflow and model settings below do not apply to v8.
+
+<details>
+<summary>Show the v5 workflow and screen layout</summary>
 
 ## Purpose
 
@@ -89,7 +123,7 @@ OpenAI reports use a two-step chain.
 1. Generate an English master analysis
 2. Localize the English master into Korean and Japanese
 
-Default models:
+Example model settings used in v5:
 
 ```text
 OPENAI_DAILY_REPORT_MODEL=gpt-4o-mini
@@ -206,62 +240,4 @@ The UI does not scan the whole folder. The default index range is recent days, s
 
 Ordinary operator notes remain visible. Calibration signal catalogs appear in an initially collapsed `Technical details: calibration signals` section, accessible by keyboard. Long identifiers wrap on mobile. Known Korean, English and Japanese catalog labels are recognized; unknown notes stay visible. This presentation does not modify the source JSON or generated analysis.
 
-## Activation and Report-only Recovery
-
-Having a report key alone does not enable narrative calls in `run_batch.py`. For a Python ETL run, set the opt-in flag in the process environment before starting:
-
-```powershell
-$env:TOKYO_GRID_EMS_OPENAI_API_KEY='YOUR_REPORT_KEY'
-$env:OPENAI_DAILY_REPORT_AUTO_ENABLE='true'
-python python/etl/run_batch.py --input data/raw --out web/public
-```
-
-For Docker ETL, put those two variable names and values in the local `.env`; Compose loads them into the container. Never commit `.env` or credentials. The project report key is `TOKYO_GRID_EMS_OPENAI_API_KEY`, not the generic runtime variable `OPENAI_API_KEY`.
-
-With existing daily evidence available, the dedicated CLI can recover a missing/fallback latest report without rerunning ETL:
-
-```bash
-python -m python.eval.ai_daily_report --public-dir web/public --languages ko,en,ja --use-openai --openai-max-calls 2
-```
-
-This writes local reports/indexes but does not publish them. It preserves successful existing OpenAI reports unless explicitly instructed to overwrite; the latest fallback can be replaced when a call succeeds. The local host orchestration uses the same report-only recovery path when yesterday is already finalized. These commands can incur API costs; they are not dashboard-preview commands.
-
-## Cost Control
-
-- Only the latest finalized date is eligible for OpenAI by default
-- Default budget: 2 logical calls per generation run: one English master call and one Korean/Japanese localization call. Both models default to `gpt-4o-mini`.
-- Successful existing OpenAI reports are preserved; missing/latest fallback reports can be recovered.
-- A transient OpenAI HTTP error is retried once. If the first local morning ETL still stores a fallback for yesterday, the later scheduled runs retry only the report and publish it after a successful OpenAI response.
-- OpenAI receives a compact fact packet with bounded focused evidence, not the full hourly source artifacts
-- The fact packet includes computed fields such as `controllerDiagnosis`, `stageAttribution`, `bandQuality`, `freezeImpact`, `coverageContext`, and `rollingPatternContext`
-- Fallback narratives, full hourly diagnostics, SHA fingerprints, and file paths are excluded from the prompt
-
-Defaults:
-
-```text
-OPENAI_DAILY_REPORT_MAX_CALLS_PER_RUN=2
-OPENAI_DAILY_REPORT_LATEST_ONLY=true
-OPENAI_DAILY_REPORT_MODEL=gpt-4o-mini
-OPENAI_DAILY_REPORT_LOCALIZATION_MODEL=gpt-4o-mini
-OPENAI_DAILY_REPORT_HTTP_ATTEMPTS=2
-OPENAI_DAILY_REPORT_TIMEOUT_SECONDS=90
-OPENAI_DAILY_REPORT_LOCALIZATION_TIMEOUT_SECONDS=180
-```
-
-Logical budget and HTTP attempts are different: `OPENAI_DAILY_REPORT_HTTP_ATTEMPTS=2` permits one retry for retryable HTTP responses within a logical call. These transport attempts do not consume another logical-call budget slot, so the logical budget is not a hard request-count or billing cap. A further localization/validation retry consumes an additional logical slot and is possible only if budget remains, for example with a budget of 3. Raising the budget is an explicit operator choice, not the default.
-
-GitHub Actions can keep the repository secret named `OPENAI_API_KEY`, but the workflow maps it to the project-scoped runtime variable `TOKYO_GRID_EMS_OPENAI_API_KEY`. Model, budget, and timeout values can be supplied through the workflow's repository variables. The ETL opt-in flag must also reach the `run_batch.py` process; injecting a key does not replace that requirement.
-
----
-
-## JSON Paths
-
-```text
-web/public/reports/ai/daily/index.json
-web/public/reports/ai/daily/ko/index.json
-web/public/reports/ai/daily/en/index.json
-web/public/reports/ai/daily/ja/index.json
-web/public/reports/ai/daily/{locale}/YYYY-MM-DD.json
-```
-
-The root `reports/ai/daily/YYYY-MM-DD.json` path remains the Korean report for backward compatibility.
+</details>

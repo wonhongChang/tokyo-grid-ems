@@ -1,64 +1,54 @@
 # Tokyo Grid EMS
 
-TEPCOの公開電力データを活用した**電力需要予測 / 異常検知 / モニタリングダッシュボード**
+東京電力パワーグリッド（TEPCO）が公開する電力需給データと気象の観測値・予報をもとに、**東京エリアの時間帯別の電力需要**を予測します。実績が公表されると、どの時間帯にどれだけ予測が外れたかを確認できます。
 
-> [English](README.md) · [한국어](README_ko.md)
+[ダッシュボードを開く](https://wonhongchang.github.io/tokyo-grid-ems/) · [English](README.md) · [한국어](README_ko.md)
 
-- 公開ダッシュボード: [https://wonhongchang.github.io/tokyo-grid-ems/](https://wonhongchang.github.io/tokyo-grid-ems/)
+EMSは **Energy Management System**（エネルギーマネジメントシステム）の略です。このプロジェクトの対象は需要予測と監視で、発電設備や電力系統の制御は行いません。
 
----
+## 需要予測の見方
 
-## プロジェクト概要
+**今日**のグラフでは、青い線が運用中のモデル（Champion）による予測、薄い青の帯がその95%予測区間、オレンジの線が現時点までの実績です。TEPCOの予測値がある日は、**TEPCO予測** ボタンで比較用の線を追加できます。
 
-東京電力パワーグリッド（TEPCO）が公開する時系列電力データをもとに、主要機能を提供する**自動更新型の静的EMS（エネルギー管理）プロトタイプ**です。
+![当日の需要実績、当モデルの予測と予測区間、別枠で表示する次の1時間の需要予測](docs/assets/forecast-dashboard.png)
 
-- 電力需要の**予測**（時間別、ピーク時刻・値を含む）
-- 予測に対する**異常パターン検知**（急騰・急落、残差ドリフト、供給予備率リスク）
-- GitHub Pagesで公開可能な**静的ダッシュボード**
+*2026年12月12日の公開画面（英語表示）。13:29に発行し、13:33に公開を確認した予測は、14:00から15:00までの平均需要を示します。時刻は日本標準時（JST）です。*
 
-> 確定履歴はローカルWindows/Docker ETLが更新します。GitHub Actionsは朝・補完実行を含む定期スケジュールで当日データを更新し、静的ダッシュボードをビルド・配信します。
-> そのため「昨日の確定済み異常検知レポート」＋「今日・明日の予測レポート」＋「当日の実績/TEPCO予測比較」を中心に構成しています。
+**次の1時間の需要予測**（SD-H1-P50）は、直近の実績から直接推定した値と、同時点のChampionの予測値の平均です。条件を満たした当日の定期更新時に別枠で発行し、日別グラフの予測線は変更しません。対象時間の開始前に公開を確認できた最後のH1予測と、**その時点のChampionの予測**を、同一の実績値で評価します。
 
----
+## 1日の予測を振り返る
 
-## 技術スタック
+12月11日の平均絶対誤差はTEPCOのほうが小さかったものの、**16時台から18時台までの3時間は両者の精度がほぼ同じでした。** この時間帯の平均絶対誤差はChampionが157.1 MW、TEPCOが160.0 MWです。運用レポートでは、日平均だけでは分からない時間帯ごとの違いを確認できます。
 
-| 役割 | 技術 |
-|------|------|
-| ETL / パース | Python (pandas) |
-| 予測 / 異常検知 | Python (LightGBM + 統計fallback、rule-based anomaly detection) |
-| ダッシュボード | React + Vite |
-| 配布 | GitHub Pages (静的 JSON) |
-| 自動更新 | ローカルWindows/Docker ETL + GitHub Actionsによる定期intraday更新・配信 |
-| 運用レポート | Pythonによるv8本文と任意のGPT-6 Luna根拠選択 |
+![12月11日の運用レポート。実績と2本の予測線、時間別の過大予測と過小予測](docs/assets/operations-report.png)
 
----
+*2026年12月11日の確定実績24時間分。平均絶対誤差（MAE）は予測と実績の差の絶対値を平均したもので、小さいほど高精度です。この日はChampionが345.7 MW、TEPCOが244.6 MWでした。同じ対象時間の最終公開値を事後に比較したもので、予測の発行時点までそろえた評価ではありません。*
+
+| タブ | 確認できる内容 |
+|---|---|
+| 昨日 | 実績の推移、需要の急変、予測誤差の偏り、予備率に関するアラート |
+| 今日 | 当日の暫定実績、予測区間とピーク、次の1時間の需要予測と発行履歴 |
+| 明日 | 翌日の時間別予測と予想ピーク |
+| 検証 | 日別の精度推移、同時に取得した予測同士の比較、過去データによるバックテスト |
+| 運用レポート | 需要の変化、誤差の大きい時間帯、前日との違い、追加で確認すべきデータ |
+
+ステータスバーでは、**公開データの更新日時**と**日別実績の確定日**を分けて表示します。当日の暫定実績は後から修正されることがあります。
 
 ## アーキテクチャ
 
-![Tokyo Grid EMS Architecture](docs/assets/tokyo-grid-ems-architecture.png)
+![TEPCOと気象のデータから需要を予測し、GitHub Pagesで配信する流れと独立した検証・監視](docs/assets/tokyo-grid-ems-architecture.png)
 
-- **ETL**: ローカルWindowsの実行制御がDocker ETLを起動し、TEPCOの確定履歴・特徴量を更新して静的成果物をdataブランチへ公開します。
-- **Intraday / 配信**: GitHub Actionsの定期実行が当日実測と補正予測を更新し、静的ビルドがJSONとReact/ViteダッシュボードをGitHub Pagesへ配信します。
-- **レポート / 検証**: 日次指標と任意のAI解説が運用を支援します。Review Evidence Bundle、replay、隔離されたshadow評価はproduction servingと分離して証拠を分析します。
+[原寸で表示](docs/assets/tokyo-grid-ems-architecture.png) · [構成の解説と編集用ソース](docs/architecture/tokyo-grid-ems-architecture.md)
 
-[アーキテクチャの説明と編集用ソース](docs/architecture/tokyo-grid-ems-architecture.md)
-
----
-
-## ダッシュボード画面構成
-
-当日の定時発行では Champion の予測線を維持し、**次の1時間**のカードに SD-H1-P50 を別表示する。対象区間と記録時刻は JST。履歴では同じ発行時点の Champion および観測実績と比較できる。
-
-ステータスバーは更新時刻とデータ取得状況を表示します。
-
-| タブ | 内容 |
+| 工程 | 仕組み |
 |---|---|
-| 昨日 | 前日実測と急騰・急落、残差ドリフト、予備率リスクのイベント |
-| 今日 | 時間別予測、予測区間、実測、ピーク予測 |
-| 明日 | 翌日の時間別予測、予測区間、ピーク予測 |
-| 検証 | 日次指標、モデル・TEPCO比較、LightGBMバックテスト |
-| 運用レポート | 需要の動き、前日からの予測精度の変化、時間帯ごとの予測の得手・不得手を解説します。個々の結果から根拠となる数値や再現検証の手順を確認できます。 |
+| データの抽出・変換・格納（ETL） | Windows上でDockerを起動し、TEPCOの月別ZIPから確定実績を更新します。Pythonとpandasで需給データと気象庁（JMA）のデータを整え、湿度や過去の気象データをOpen-Meteoで補います。 |
+| 予測・異常検知 | LightGBMで需要を予測し、必要に応じて統計モデルで代替します。当日は直近の予測誤差をもとに補正します。需要の急変や予備率などはルールに基づいて監視します。 |
+| 当日更新・配信 | GitHub Actionsで当日のCSVと今日・明日の予測を更新します。`data` ブランチのJSONとReact/Viteの画面をGitHub Pagesで配信するため、推論用のAPIサーバーは不要です。 |
+| 配信の復旧 | データの更新後にPagesへの配信だけが失敗した場合、自動復旧処理が配信条件を満たす最新版を確認し、予測を再計算せずに再配信します。 |
+| 運用レポート | Pythonが指標を計算し、3言語の本文を作成します。必要に応じてGPT-6 Lunaが着目すべき根拠を選び、Pythonが検証します。 |
+| 独立した検証 | Review Bundleで発行時点の資料を整理し、リプレイで過去の実行を再現します。シャドー評価では公開予測を変えずに別のモデルを試します。 |
+| 運用監視 | 独立した読み取り専用の処理で公開データとPagesの更新状況、確定実績に基づく予測精度を確認します。予測処理とは別にOpenTelemetryを介してローカルのGrafanaに表示します。 |
 
 ---
 
@@ -86,8 +76,10 @@ TEPCOの公開電力データを活用した**電力需要予測 / 異常検知 
 │   │   └── quality_gate.py     # 品質チェック
 │   ├── forecast/              # 需要モデル、補正、予測区間
 │   ├── anomaly/               # 異常検知
-│   └── eval/                  # 指標、レポート、replay、Review Bundle、challengerツール
+│   ├── eval/                  # 指標、レポート、replay、Review Bundle、challengerツール
+│   └── observability/         # 公開データを読み取る監視処理
 ├── scripts/                   # ローカル実行制御、データ復元、公開
+├── ops/observability/         # 独立した監視環境とGrafanaダッシュボード
 ├── docker/                    # 分離されたshadowランタイムイメージ
 ├── docker-compose.yml         # ローカルETLと独立shadowサービス
 ├── web/                        # React/Vite ダッシュボード
@@ -108,7 +100,7 @@ TEPCOの公開電力データを活用した**電力需要予測 / 異常検知 
 
 ### ダッシュボードのプレビュー
 
-Git、Python 3、Node.jsをインストールし、repository rootから実行します。
+Git、Python 3、Node.jsをインストールし、リポジトリのルートで実行します。
 
 ```bash
 python scripts/restore_public_from_data_branch.py
@@ -117,11 +109,13 @@ npm ci
 npm run dev
 ```
 
-復元コマンドは`web/public/`を公開済みの`origin/data`の内容で置き換えます。未公開のローカル成果物は先に保全してください。このプレビューはETLやOpenAI呼び出しを実行しません。
+復元コマンドは `web/public/` を `origin/data` の内容で置き換えます。未公開のローカルファイルは事前に退避してください。プレビューではETLもOpenAIの呼び出しも実行しません。
+
+**公開画面との違い：** Pagesのビルド時に、`status.json` に次の1時間の発行情報（`hourlyNext`）と、確認できた予測の生成時刻（`forecastBuiltAt`）を追加します。データを復元しただけのローカル画面では、次の1時間のカードや生成時刻が表示されない場合があります。
 
 ### 運用ETLの実行と公開
 
-WindowsホストスクリプトにはDocker Desktop、`py` launcherのPython 3.14、Git認証とworkflow dispatch認証が必要です。Repository rootから実行します。
+Windows上での実行には、Docker Desktop、`py` で起動できるPython 3.14、Gitの認証情報、GitHub Actionsのワークフローを実行する権限が必要です。リポジトリのルートで実行してください。以下のコマンドは実際にデータを公開するため、プレビューには使用しないでください。
 
 ```powershell
 # 初回手動実行: 確定履歴ETLが必要な場合はイメージをビルド
@@ -131,7 +125,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\local_etl.ps1 -Build
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\local_etl.ps1 -Publish -AllowOffSchedule
 ```
 
-ホストは公開済みデータ・モデル状態を復元し、前日実測が未確定ならDocker ETLを実行した後、成果物の検証・公開と配信/intraday dispatchを行います。前日実測が既に確定していれば履歴ETLを省略し、欠落したv8レポートを既存本文の再生成なしで復旧できます。`-AllowOffSchedule`は朝の予約時間外の手動実行を許可します。公開にはコンテナではなくホストのGit認証を使います。
+ホストは公開済みのデータとモデルの状態を復元します。前日の実績が未確定なら、Dockerで過去データを更新し、結果を検証・公開した後に配信と当日更新を依頼します。既に確定していれば過去データの処理を省略し、未生成のv8レポートのみを復旧できます。`-AllowOffSchedule` は朝の定時実行時間外の手動実行を許可します。公開にはコンテナではなくホストのGit認証情報を使います。
 
 Pythonだけでローカル成果物を再生成する場合は、`requirements.txt`をインストールし、`python python/etl/fetch_tepco.py`、`python python/etl/run_batch.py --input data/raw --out web/public`を順に実行します。モデル・状態の成果物を復元していない新環境では、配備済みChampionの再現は保証されません。
 
@@ -147,28 +141,29 @@ Pythonだけでローカル成果物を再生成する場合は、`requirements.
 
 | ファイル | 内容 |
 |------|------|
-| `status.json` | 全体ステータス（最終更新・今日/明日の予測サマリー） |
+| `status.json` | データの更新日時、実績の確定範囲、今日・明日の予測概要。Pagesでは次の1時間の発行状況と履歴も提供 |
 | `alerts/YYYY-MM-DD.json` | 異常検知イベント一覧 |
 | `forecast/YYYY-MM-DD.json` | 時間別予測値 + 予測区間（95/99%） |
-| `actual/YYYY-MM-DD.json` | 時間別実績値（当日リアルタイム含む） |
-| `metrics/forecast_accuracy.json` | TEPCO最新公開値による運用参考値。正式な同一vintage比較には使用しない |
-| `metrics/forecast_vintage_accuracy.json` | 同一capture・lead-timeで揃えたモデル/TEPCO評価 |
-| `reports/daily/*.json` | 検証タブに表示する前日運用サマリー |
+| `actual/YYYY-MM-DD.json` | 時間別需要。23時台の実績が未公表の場合、`actualMw` にTEPCOの予測値が入ることがあります。`actualSource=tepco_forecast_fallback` は実績ではありません。 |
+| `ops/hourly-next/` | 次の1時間の予測の発行記録と、同時点のChampionの予測値 |
+| `metrics/forecast_accuracy.json` | 当モデルとTEPCOの最終公開値を事後に比較した参考指標 |
+| `metrics/forecast_vintage_accuracy.json` | 同時に取得し、対象時間までの残り時間をそろえた当モデルとTEPCOの比較 |
+| `reports/daily/*.json` | 検証タブで使用する日次サマリー |
 | `reports/ai/daily/{ko,en,ja}/*.json` | 日付別のPython本文と任意の検証済み根拠 |
-| `forecast_snapshots/`, `reports/internal/` | レビュー用の予測vintage、補正段階、診断根拠。UIからは直接リンクしない |
+| `forecast_snapshots/`、`reports/internal/` | 発行時点ごとの予測、補正段階、診断データ。画面からの直接リンクはありません。 |
 
 バックテスト・replay・昇格の成果物は[モデル運用仕様](docs/ja/model-operations-spec.md)を参照してください。特に`model_contract_comparison.json`は明示的な昇格ツールが作成し、毎回のETLでは再生成しません。`internal`という名前はアクセス制御を意味せず、静的配信に含まれる場合があります。
 
-> タイムスタンプはすべて `Asia/Tokyo (+09:00)` 基準のISO 8601形式で出力します。
+> 対象時間は日本標準時（JST、UTC+09:00）です。元データの1万kWは10 MWに相当します。
 
-### AI運用レポートの動作
+### 運用レポートの生成方法
 
-- v8ではPythonが判定と3言語の必須本文を作成します。Intraday/status-only実行はレポートを生成しません。
-- GPT-6 Luna（none / 4000）は対象日ごとに最大1回だけ根拠を選び、その結果を3言語で共有します。選択なし・呼出し失敗でも必須本文を表示します。
+- v8では、指標の計算、判定、日英韓3言語の本文作成をPythonが行います。`--status-only` は検証タブの日次サマリーを更新しますが、v8のレポートは生成しません。
+- 有効にした場合に限り、GPT-6 Luna（`none` / `4000`）に対象日ごとに最大1回、根拠の選択を依頼します。Pythonが検証した結果を3言語で共有します。選択がない場合や呼び出しに失敗した場合も、必須の本文は表示されます。
+- 旧v5はAIが生成した英文を翻訳する方式でした。どちらの方式も需要予測は変更しません。
 - ETLで有効化する場合は、起動前に`TOKYO_GRID_EMS_OPENAI_API_KEY`と`OPENAI_DAILY_REPORT_AUTO_ENABLE=true`を設定します。専用レポートCLIでは代わりに`--use-openai`を指定します。`.env`やキーはコミットせず、プロジェクトのレポートに汎用の実行時変数`OPENAI_API_KEY`を使わないでください。
-- 旧v5の文章生成・翻訳経路は現在のv8生成方式ではありません。どちらも予測を変更しません。
 
-有効化例、再試行予算、timeout、レポート単独復旧は[運用レポート設定とコスト制御](docs/ja/ops-report-tab.md)を参照してください。
+[v8の設定・費用・未生成レポートの復旧](docs/ja/ops-report-tab.md#v8) · [旧v5の検証ルール](docs/ja/ai-report-guardrails.md)
 
 ---
 
@@ -180,7 +175,6 @@ Pythonだけでローカル成果物を再生成する場合は、`requirements.
 - [モデル昇格および性能低下Championポリシー](docs/ja/model-promotion-policy.md)
 - [運用 Runbook](docs/ja/operations-runbook.md)
 - [公開データの監視ガイド（韓国語）](ops/observability/README.md): 独立した OpenTelemetry リーダーが公開済みデータをローカルの Grafana に表示します。定期 ETL のトレースは有効になりません。
-- [モデルレビュー記録](docs/ja/model-reviews/README.md)
 - モデルレビュー用ツール: [根拠パッケージと読み取り専用 CLI](docs/ja/review-bundle-cli.md)、[検証概要](docs/ja/review-bundle-validation.md)
 - 実験用 [学習型 intraday challenger と分離された shadow 評価](docs/ja/learned-intraday-challenger.md)
 - 独立 [Docker multi-challenger shadow service](docs/ja/docker-intraday-shadow.md)
@@ -189,32 +183,23 @@ Pythonだけでローカル成果物を再生成する場合は、`requirements.
 - [モデル評価リポート](docs/ja/model-evaluation.md)
 - [異常検知基準](docs/ja/anomaly-criteria.md)
 - [運用レポートタブ](docs/ja/ops-report-tab.md)
-- [AI運用レポートのガードレール](docs/ja/ai-report-guardrails.md)
 - [JSONスキーマ契約](docs/ja/json_schema.md)
 
 ---
 
-## モデル改善ログ
+## 主な開発履歴
 
-選定した最近の運用改善:
+| 時期（JST） | 主な変更 |
+|---|---|
+| 2026-05 | プロジェクト開始。LightGBMを導入し、発行時点の予測の保存とローカルのDocker ETLを開始しました。 |
+| 2026-08 | 発行条件をそろえた予測の比較を導入し、[v14-r2を運用モデルに採用](docs/ja/model-improvements/model-improvement-2026-08-21-v14-r2-source-robust-day-ahead.md)しました。 |
+| 2026-09 – 2026-10 | [週末夕方の補正](docs/ja/model-improvements/model-improvement-2026-09-21-observed-evening-recovery.md)を改善し、発行時点の資料を確認するReview Bundleと独立したシャドー評価を追加しました。 |
+| 2026-11-10 | 公開データとPagesの更新状況をOpenTelemetryで監視する仕組みを導入しました。 |
+| 2026-11-26 | 3言語のv8運用レポートを導入しました。 |
+| 2026-11-28 – 29 | Pagesの自動復旧と次の1時間の独立した予測を追加し、レポートで時間別の誤差を可視化しました。 |
+| 2026-12-12 | 当モデルの予測を標準で表示し、TEPCOの予測線は必要に応じて追加できるようにしました。 |
 
-- [2026-09-21 実測の回復を考慮した週末夕方の残差減衰](docs/ja/model-improvements/model-improvement-2026-09-21-observed-evening-recovery.md)
-- [2026-09-13 観測根拠による週末朝shape floor・AI根拠修正](docs/ja/model-improvements/model-improvement-2026-09-13-observed-weekend-shape-support.md)
-- [2026-09-11 モデル点検・継続低下時の復元緩和・replay origin修正](docs/ja/model-improvements/model-improvement-2026-09-11-review-and-sustained-decline.md)
-
-全体の時系列ログ: [docs/ja/model-improvements/README.md](docs/ja/model-improvements/README.md)
-
----
-
-## ロードマップ
-
-| フェーズ | 内容 | 状態 |
-|---------|------|------|
-| Phase 1–3 | ETL / 予測 / 異常検知 / ダッシュボード | ✅ 完了 |
-| Phase 4 | GitHub Pages 自動デプロイ | ✅ 完了 |
-| Phase 5-A | LightGBM 予測モデル | ✅ 運用反映 |
-| Phase 5-B | JMA実測・予報 + Open-Meteo湿度・履歴補助 | ✅ 運用反映 |
-| Phase 6 | 検証タブ / バックテスト / TEPCO比較 | ✅ 完了 |
+[過去のモデル改善履歴](docs/ja/model-improvements/README.md) · [モデルの点検記録](docs/ja/model-reviews/README.md)
 
 ---
 

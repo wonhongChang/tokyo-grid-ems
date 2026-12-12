@@ -1,64 +1,54 @@
 # Tokyo Grid EMS
 
-**Power demand forecasting / anomaly detection / monitoring dashboard** built on TEPCO's public electricity data.
+Tokyo Grid EMS forecasts **hourly electricity demand in the Tokyo service area** using public demand records from TEPCO Power Grid, weather observations and forecasts. As readings arrive, you can see when the forecast missed and by how much.
 
-> [日本語](README_ja.md) · [한국어](README_ko.md)
+[Open the dashboard](https://wonhongchang.github.io/tokyo-grid-ems/) · [日本語](README_ja.md) · [한국어](README_ko.md)
 
-- Live Dashboard: [https://wonhongchang.github.io/tokyo-grid-ems/](https://wonhongchang.github.io/tokyo-grid-ems/)
+**EMS** stands for **Energy Management System**. This project focuses on demand forecasting and monitoring. It does not control power plants or the grid.
 
----
+## Reading the forecast
 
-## Project Overview
+On **Today**, the blue line is the production model’s forecast (the **Champion**), the shaded band is its 95% prediction interval, and the orange line shows demand observed so far. When available, use **TEPCO forecast** to add the comparison line.
 
-An **automated static EMS (Energy Management System) prototype** built on time-series electricity data published by Tokyo Electric Power Company (TEPCO), providing core features:
+![Today’s demand, model forecast and prediction interval above the separate next-hour forecast](docs/assets/forecast-dashboard.png)
 
-- **Demand forecasting** (hourly, with peak time and value)
-- **Anomaly detection** against forecasts (spikes/drops, residual drift, supply reserve risk)
-- A **static dashboard** delivered through GitHub Pages without a backend inference server
+*Public dashboard, December 12, 2026. The forecast issued at 13:29 and confirmed online at 13:33 covers average demand from 14:00 to 15:00. Times are Japan Standard Time (JST).*
 
-> Historical data is refreshed by local Windows/Docker ETL. GitHub Actions refresh same-day data on a schedule with additional morning and catch-up runs, then build and deploy the static dashboard.
-> The UI centers on **yesterday's finalized anomaly report** + **today/tomorrow forecasts** + **same-day actual/TEPCO forecast comparison**.
+The **Next-hour forecast** (SD-H1-P50) averages a direct estimate based on recent observations with the Champion forecast from the same run. It is issued separately on eligible regular intraday runs and never replaces the daily curve. For each hour, we compare the last H1 forecast confirmed online before the hour began with **its paired Champion forecast**, using the same observed demand.
 
----
+## Reviewing a day
 
-## Tech Stack
+On December 11, TEPCO had the lower average error for the day. **Between 16:00 and 19:00 JST, the two forecasts were nearly tied**: the mean absolute error was 157.1 MW for the Champion and 160.0 MW for TEPCO. The Ops Report shows how accuracy varied throughout the day.
 
-| Role | Technology |
-|------|------|
-| ETL / Parsing | Python (pandas) |
-| Forecasting / Anomaly Detection | Python (LightGBM + statistical fallback, rule-based anomaly detection) |
-| Dashboard | React + Vite |
-| Hosting | GitHub Pages (static JSON) |
-| Automation | Local Windows/Docker ETL + scheduled GitHub Actions intraday updates and deployment |
-| Operations report | Python v8 report; optional, verified GPT-6 Luna evidence selection |
+![December 11 Ops Report showing both forecasts, observed demand and signed hourly errors](docs/assets/operations-report.png)
 
----
+*December 11, 2026, all 24 hours finalized. Mean absolute error (MAE) is the average size of the miss, regardless of direction. Lower is better: 345.7 MW for the Champion and 244.6 MW for TEPCO. This retrospective comparison uses final published values for the same target hours, not necessarily forecasts issued at the same time.*
+
+| Tab | What to look for |
+|---|---|
+| Yesterday | Observations, sudden changes in demand, sustained forecast errors and reserve alerts |
+| Today | Provisional demand, prediction interval, peaks, next-hour forecast and issue history |
+| Tomorrow | Day-ahead hourly forecast and expected peak |
+| Validation | Daily accuracy trends, forecasts captured together at matched lead times, and historical backtests |
+| Ops Report | Demand changes, the largest misses, comparisons with the previous day and evidence for follow-up |
+
+The status bar separates the **public data update time** from the **last day with finalized observations**. Today’s provisional readings can change.
 
 ## Architecture
 
-![Tokyo Grid EMS Architecture](docs/assets/tokyo-grid-ems-architecture.png)
+![TEPCO and weather inputs feed the production forecast and Pages dashboard, with separate validation and monitoring](docs/assets/tokyo-grid-ems-architecture.png)
 
-- **ETL**: Local Windows orchestration runs Docker ETL to refresh confirmed TEPCO history, prepare features, and publish static artifacts to the data branch.
-- **Intraday / delivery**: Scheduled GitHub Actions update same-day observations and calibrated forecasts; the static build delivers JSON and the React/Vite dashboard through GitHub Pages.
-- **Reports / validation**: Daily metrics and optional AI narratives support operations. Review Evidence Bundle, replay, and isolated shadow evaluation analyze evidence separately from production serving.
+[Full-size diagram](docs/assets/tokyo-grid-ems-architecture.png) · [Architecture notes and editable source](docs/architecture/tokyo-grid-ems-architecture.md)
 
-[Architecture notes and editable source](docs/architecture/tokyo-grid-ems-architecture.md)
-
----
-
-## Dashboard Layout
-
-On regular same-day runs, **Next hour** shows SD-H1-P50 beside the unchanged Champion curve. Each issue identifies its JST target and recording time. Open its history for a matched comparison with observed demand.
-
-The status bar shows update time and data availability.
-
-| Tab | Contents |
+| Stage | How it works |
 |---|---|
-| Yesterday | Previous-day actuals and spike/drop, residual-drift, and reserve-risk events |
-| Today | Hourly forecast, prediction intervals, actuals, and peak forecast |
-| Tomorrow | Next-day hourly forecast, prediction intervals, and peak forecast |
-| Validation | Daily metrics, model/TEPCO comparison, and LightGBM backtest |
-| Ops Report | How demand moved, how accuracy changed from the previous day, and which hours favoured each forecast. Follow findings to their source rows and replay questions. |
+| Extract, transform, load (ETL) | A Windows host runs Docker to refresh finalized history from TEPCO’s monthly ZIP files. Python and pandas prepare demand and JMA weather data, with Open-Meteo for supplementary humidity and history. |
+| Forecasting and alerts | LightGBM predicts hourly demand, with a statistical fallback. Intraday corrections use recent errors. Rules flag demand spikes, drops, drift and reserve conditions. |
+| Intraday updates and delivery | GitHub Actions refreshes the intraday CSV and forecasts for today and tomorrow. GitHub Pages serves JSON from the `data` branch and the React/Vite dashboard without an inference API server. |
+| Deployment recovery | If Pages fails after a successful data push, automatic recovery checks the latest eligible revision and redeploys without recomputing forecasts. |
+| Daily reports | Python calculates the metrics and writes all three languages. GPT-6 Luna can select evidence for Python to verify. |
+| Independent evaluation | The Review Bundle organizes issue-time evidence. Replay reconstructs past runs, while isolated shadow evaluation tests alternatives without changing published forecasts. |
+| Observability | A separate read-only process checks data and Pages freshness and finalized forecast quality. OpenTelemetry feeds local Grafana dashboards independently of forecast execution. |
 
 ---
 
@@ -86,8 +76,10 @@ The status bar shows update time and data availability.
 │   │   └── quality_gate.py     # Data quality checks
 │   ├── forecast/              # Demand models, calibration, and intervals
 │   ├── anomaly/               # Anomaly detection
-│   └── eval/                  # Metrics, reports, replay, Review Bundle, and challenger tooling
+│   ├── eval/                  # Metrics, reports, replay, Review Bundle, and challenger tooling
+│   └── observability/         # Read-only public data reader
 ├── scripts/                   # Local orchestration, data restore, and publication
+├── ops/observability/         # Independent monitoring stack and Grafana dashboards
 ├── docker/                    # Isolated shadow runtime image
 ├── docker-compose.yml         # Local ETL and independent shadow services
 ├── web/                        # React/Vite dashboard
@@ -108,7 +100,7 @@ The status bar shows update time and data availability.
 
 ### Preview the dashboard
 
-With Git, Python 3, and Node.js installed, run from the repository root:
+With Git, Python 3 and Node.js installed, run from the repository root:
 
 ```bash
 python scripts/restore_public_from_data_branch.py
@@ -117,11 +109,13 @@ npm ci
 npm run dev
 ```
 
-The restore command replaces `web/public/` with the published `origin/data` contents. Preserve any unpublished local artifacts first. This preview does not run ETL or call OpenAI.
+The restore command replaces `web/public/` with the contents of `origin/data`. Preserve any unpublished local files first. This preview does not run ETL or call OpenAI.
+
+**Local preview vs. Pages:** The Pages build adds H1 issue information (`hourlyNext`) and, when verifiable, forecast generation times (`forecastBuiltAt`) to `status.json`. A data-only restore may not show the next-hour card or these timestamps.
 
 ### Run and publish operational ETL
 
-The Windows host script requires Docker Desktop, Python 3.14 via the `py` launcher, Git credentials, and workflow-dispatch authentication. Run from the repository root:
+The Windows host requires Docker Desktop, Python 3.14 via the `py` launcher, Git credentials and permission to dispatch GitHub Actions workflows. Run from the repository root. These commands publish data and are not preview commands.
 
 ```powershell
 # First manual run: build the image if historical ETL is needed
@@ -147,28 +141,29 @@ Common artifacts under `web/public/`, restored from `data` or generated by the r
 
 | File | Contents |
 |------|------|
-| `status.json` | Overall status (last updated, today/tomorrow forecast summaries) |
+| `status.json` | Data update time, finalized coverage, today/tomorrow forecast summaries and, on Pages, H1 status and history |
 | `alerts/YYYY-MM-DD.json` | Anomaly detection event list |
 | `forecast/YYYY-MM-DD.json` | Hourly forecast + prediction intervals (95/99%) |
-| `actual/YYYY-MM-DD.json` | Hourly actuals (includes intraday real-time data) |
-| `metrics/forecast_accuracy.json` | Latest-published-value operational reference against TEPCO; not a formal same-vintage benchmark |
-| `metrics/forecast_vintage_accuracy.json` | Same-capture, lead-time-matched model/TEPCO evaluation |
-| `reports/daily/*.json` | Public previous-day operation summaries for the validation tab |
+| `actual/YYYY-MM-DD.json` | Hourly demand. If the 23:00 reading is missing, `actualMw` may hold a TEPCO forecast. Rows marked `actualSource=tepco_forecast_fallback` are not observations. |
+| `ops/hourly-next/` | Next-hour issue records and the Champion forecast from the same run |
+| `metrics/forecast_accuracy.json` | Retrospective comparison of final published values for the model and TEPCO |
+| `metrics/forecast_vintage_accuracy.json` | Model and TEPCO forecasts captured together at the same lead time |
+| `reports/daily/*.json` | Daily summaries for the Validation tab |
 | `reports/ai/daily/{ko,en,ja}/*.json` | Dated Python reports with optional, verified evidence selections |
 | `forecast_snapshots/`, `reports/internal/` | Retained forecast vintages, calibration stages, and diagnostics for review; not directly linked in the UI |
 
 Backtest, replay, and promotion artifacts are documented in the [model operations specification](docs/en/model-operations-spec.md). In particular, `model_contract_comparison.json` is written by explicit promotion tools, not regenerated by every ETL. Files named `internal` are not an access-control boundary and may be included in static deployment.
 
-> All timestamps are ISO 8601 in `Asia/Tokyo (+09:00)`.
+> Target hours use Japan Standard Time (JST, UTC+09:00). One source unit of 10,000 kW equals 10 MW.
 
-### AI Ops Report Behavior
+### How the Ops Report is generated
 
-- v8 calculates the verdict and writes the required report in all three languages in Python. Intraday/status-only runs do not generate reports.
-- GPT-6 Luna (none / 4000) may select a verified observation once for the target date, shared across languages. No selection or a failed call leaves the required report intact.
+- In v8, Python computes the metrics, determines the verdict and writes the English, Japanese and Korean reports. `--status-only` refreshes daily summaries for the Validation tab but does not generate v8 reports.
+- When enabled, GPT-6 Luna (`none` / `4000`) receives at most one evidence-selection request per target date. All three languages share the verified result. The required report remains available even if the request fails or nothing is selected.
+- The older v5 workflow generated an English narrative and translated it. Neither version changes the demand forecast.
 - To opt in during ETL, configure `TOKYO_GRID_EMS_OPENAI_API_KEY` and `OPENAI_DAILY_REPORT_AUTO_ENABLE=true` before launching it. The dedicated report CLI instead accepts `--use-openai`. Do not commit `.env` or keys, and do not use the generic `OPENAI_API_KEY` runtime variable for project reports.
-- The older v5 narrative/localization path is not the current v8 generator. Neither path changes the forecast.
 
-See [Ops Report configuration and cost controls](docs/en/ops-report-tab.md) for activation examples, retry budgets, timeouts, and report-only recovery.
+[v8 setup, costs and missing-report recovery](docs/en/ops-report-tab.md#v8) · [Legacy v5 guardrails](docs/en/ai-report-guardrails.md)
 
 ---
 
@@ -180,7 +175,6 @@ See [Ops Report configuration and cost controls](docs/en/ops-report-tab.md) for 
 - [Model promotion and degraded Champion policy](docs/en/model-promotion-policy.md)
 - [Operations runbook](docs/en/operations-runbook.md)
 - [Public observability runbook (Korean)](ops/observability/README.md): an independent OpenTelemetry reader feeds local Grafana dashboards from published artifacts; it does not enable tracing in scheduled ETL.
-- [Model review archive](docs/en/model-reviews/README.md)
 - Model review tooling: [evidence bundle and read-only CLI](docs/en/review-bundle-cli.md), [validation summary](docs/en/review-bundle-validation.md)
 - Experimental [learned intraday challenger and isolated shadow evaluation](docs/en/learned-intraday-challenger.md)
 - Independent [Docker multi-challenger shadow service](docs/en/docker-intraday-shadow.md)
@@ -189,32 +183,23 @@ See [Ops Report configuration and cost controls](docs/en/ops-report-tab.md) for 
 - [Model evaluation report](docs/en/model-evaluation.md)
 - [Anomaly detection criteria](docs/en/anomaly-criteria.md)
 - [Ops Report tab](docs/en/ops-report-tab.md)
-- [AI Ops Report guardrails](docs/en/ai-report-guardrails.md)
 - [JSON schema contract](docs/en/json_schema.md)
 
 ---
 
-## Model Improvement Log
+## Development milestones
 
-Selected recent operational changes:
+| Date (JST) | Change |
+|---|---|
+| 2026-05 | Started the project, introduced LightGBM, retained issue-time forecasts and added local Docker ETL. |
+| 2026-08 | Added comparisons at matched forecast times and [promoted v14-r2 to Champion](docs/en/model-improvements/model-improvement-2026-08-21-v14-r2-source-robust-day-ahead.md). |
+| 2026-09 – 2026-10 | Improved [weekend evening corrections](docs/en/model-improvements/model-improvement-2026-09-21-observed-evening-recovery.md), then added the read-only Review Bundle and isolated shadow evaluation. |
+| 2026-11-10 | Added OpenTelemetry monitoring of published data and Pages freshness. |
+| 2026-11-26 | Introduced multilingual v8 Ops Reports. |
+| 2026-11-28 – 29 | Added automatic Pages recovery, separate H1 forecasts and hourly error charts in the Ops Report. |
+| 2026-12-12 | Made the model forecast visible by default and TEPCO an optional comparison. |
 
-- [2026-09-21 observed recovery before weekend residual damping](docs/en/model-improvements/model-improvement-2026-09-21-observed-evening-recovery.md)
-- [2026-09-13 observed weekend morning shape support and AI evidence repair](docs/en/model-improvements/model-improvement-2026-09-13-observed-weekend-shape-support.md)
-- [2026-09-11 model review, sustained-decline restoration and replay-origin repair](docs/en/model-improvements/model-improvement-2026-09-11-review-and-sustained-decline.md)
-
-Full chronological log: [docs/en/model-improvements/README.md](docs/en/model-improvements/README.md)
-
----
-
-## Roadmap
-
-| Phase | Description | Status |
-|---------|------|------|
-| Phase 1–3 | ETL / Forecasting / Anomaly Detection / Dashboard | ✅ Done |
-| Phase 4 | GitHub Pages auto-deploy | ✅ Done |
-| Phase 5-A | LightGBM forecast model | ✅ In production |
-| Phase 5-B | JMA observations/forecast + guarded Open-Meteo humidity/history support | ✅ In production |
-| Phase 6 | Validation tab / backtest / TEPCO comparison | ✅ Done |
+[Model improvement archive](docs/en/model-improvements/README.md) · [Model review archive](docs/en/model-reviews/README.md)
 
 ---
 

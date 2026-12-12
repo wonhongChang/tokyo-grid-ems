@@ -18,13 +18,47 @@ GPT-6 Lunaが確認箇所を選んでもv8本文の作成者はPython。新規�
 
 実績・予測・発行履歴・補正スナップショットは[読み取り専用のReview Bundle](review-bundle-cli.md)や[予測モデルの比較研究](learned-intraday-challenger.md)でも使用します。11月26日の16～18時に繰り返した過小予測を調べる場合は、まずdataリビジョン、実績の締切、日報が記録した出典を固定します。その日を含むバンドルで既存CLIの `hour-review @query --scope primary --date 2026-11-26 --hours 16,17,18 --expand-provenance` を実行します。対象開始前の同じリードで平常日・逆方向の事例と比較し、元予測・補正前・補正後は同じ実行内でのみ対照します。当初の発行記録や当時の入力がなければ、後日の再計算で埋めず、原因は未確認とします。日報の正規化JSONの指紋とバンドルのファイルバイトのSHAは別物です。日報を開いても再現検証は実行されず、保存範囲も変わりません。
 
-## 過去のレポートの読み方
+## v8
 
-以下は保存された従来の解説形式についての説明です。
+### 生成方法と費用
 
-運用レポートタブは、前日の電力需要予測結果を日次の運用レビューとして説明する画面です。検証タブがMAE/WAPE/RMSEなどの定量指標を中心に表示するのに対し、運用レポートタブは **なぜ誤差が発生したのか**、**どの補正レイヤーが関係した可能性があるのか**、**次に何を確認すべきか** を説明します。
+- **本文の作成と判定はPythonが行います。** `--status-only` では検証タブの日次サマリー（`reports/daily/`）を更新しますが、運用レポートのv8本文は生成しません。
+- **任意の分析支援：** 通常のETLで呼び出しを有効にするには、専用キー `TOKYO_GRID_EMS_OPENAI_API_KEY` と `OPENAI_DAILY_REPORT_AUTO_ENABLE=true` の両方が必要です。認証情報やローカルの `.env` はGitに登録しないでください。
+- 標準では最新の対象日のみが候補です。1日分の根拠がそろい、発行時点の異なる予測や需要曲線の形状を比較でき、かつ言語と予算の条件を満たす場合に限り、GPT-6 Luna（`gpt-6-luna`、`none`、最大4,000出力トークン）に依頼します。対象日ごとに最大1回で、自動再試行はありません。`OPENAI_DAILY_REPORT_TIMEOUT_SECONDS` の既定値は90秒です。
+- 共通の実行予算（`OPENAI_DAILY_REPORT_MAX_CALLS_PER_RUN`、既定値2）は上限であり、v8が2回呼び出すわけではありません。Pythonが検証した結果を最大1件採用し、3言語で共有します。翻訳用の追加呼び出しはありません。未実行・不採用・呼び出し失敗のいずれも、本文の生成失敗とは区別します。
 
----
+### 未生成レポートの復旧
+
+日次データが既にある場合は、リポジトリのルートで次のコマンドを実行すると、**APIを呼び出さずに**不足分を生成できます。ローカルのファイルとインデックスを書き込むため、閲覧専用のプレビューではありません。ETLや公開処理は実行しません。
+
+```bash
+python -m python.eval.ai_daily_report --public-dir web/public --languages ko,en,ja --no-openai
+```
+
+専用CLIはETLと異なり、フラグを省略するとキーがあるだけでAPIを呼び出す場合があります。課金を許可する場合のみ、`--no-openai` を `--use-openai` に置き換えてください。Windows側の復旧処理は前日実績の確定後に別途動作し、`--use-openai --openai-max-calls 2` を指定します。
+
+標準の処理では公開済みの日別ファイルを保持します。任意の呼び出しに失敗しただけで完成済みのv8を作り直すことはありません。一部の言語が欠けている場合は、保存済みの入力と選択結果を再検証し、一致すれば追加の呼び出しなしで補います。不一致の場合はその日の復旧を保留します。
+
+[生成条件](../../python/eval/ai_daily_report.py) · [根拠の検証と3言語での共有](../../python/eval/luna_brief/dashboard.py) · [Windowsでの復旧](../../scripts/local_etl.ps1)
+
+## JSONパス
+
+```text
+web/public/reports/ai/daily/index.json
+web/public/reports/ai/daily/ko/index.json
+web/public/reports/ai/daily/en/index.json
+web/public/reports/ai/daily/ja/index.json
+web/public/reports/ai/daily/{locale}/YYYY-MM-DD.json
+```
+
+ルートの `reports/ai/daily/YYYY-MM-DD.json` は後方互換用の韓国語レポートです。
+
+## 過去のv5レポートの読み方
+
+保存済みのv5では英文を生成して翻訳していました。原因や改善案は当時の仮説であり、実証済みの結論ではありません。以下の生成手順やモデル設定はv8には適用されません。
+
+<details>
+<summary>v5の生成処理と画面構成を表示</summary>
 
 ## 目的
 
@@ -89,7 +123,7 @@ OpenAIレポートは2段階で処理します。
 1. 英語マスター分析を生成
 2. 英語マスターを韓国語/日本語へローカライズ
 
-既定モデル:
+v5で使用していたモデル設定の例：
 
 ```text
 OPENAI_DAILY_REPORT_MODEL=gpt-4o-mini
@@ -206,62 +240,4 @@ UIはフォルダ全体を走査せず、indexのみを読みます。既定のi
 
 通常の運用メモは表示を維持し、補正シグナルカタログは初期状態で折り畳んだ`技術詳細・補正シグナル一覧`に表示します。キーボードで開閉でき、長い識別子はモバイルでも折り返します。既存の韓国語・英語・日本語カタログ表現を認識し、未知のメモは隠しません。元のJSONやAI生成内容は変更しません。
 
-## 有効化とレポート単独復旧
-
-レポートキーだけでは`run_batch.py`のAI呼び出しは有効になりません。Python ETLでは起動前に実行プロセスの環境変数へ有効化フラグを設定します。
-
-```powershell
-$env:TOKYO_GRID_EMS_OPENAI_API_KEY='YOUR_REPORT_KEY'
-$env:OPENAI_DAILY_REPORT_AUTO_ENABLE='true'
-python python/etl/run_batch.py --input data/raw --out web/public
-```
-
-Docker ETLではこの2つの変数と値をローカル`.env`に設定すると、Composeがコンテナへ渡します。`.env`や認証情報をコミットしないでください。プロジェクトのレポートキーは汎用の実行時変数`OPENAI_API_KEY`ではなく`TOKYO_GRID_EMS_OPENAI_API_KEY`です。
-
-既存の日次根拠があれば、専用CLIでETLを再実行せずに最新の欠落/fallbackレポートを復旧できます。
-
-```bash
-python -m python.eval.ai_daily_report --public-dir web/public --languages ko,en,ja --use-openai --openai-max-calls 2
-```
-
-このコマンドはローカルのレポート・indexを作成しますが、公開はしません。明示的な上書き指定がなければ成功済みOpenAIレポートを保持し、最新のfallbackは呼び出し成功時に置き換えられます。ローカルホストの実行制御も前日実測が確定済みならこのレポート単独復旧経路を使います。上記コマンドはAPI費用が発生し得るため、ダッシュボードのプレビュー用ではありません。
-
-## コスト制御
-
-- 既定では最新の確定済み日付だけがOpenAI対象
-- 生成実行の既定予算は論理呼び出し2回。英語マスター1回と韓国語/日本語ローカライズ1回で、両モデルとも`gpt-4o-mini`が既定
-- 成功済みOpenAIレポートを保持し、欠落/最新fallbackレポートは復旧可能
-- OpenAIの一時的なHTTP 500/502/503/504は既定で1回再試行する。最初の朝ETLで前日のレポートがfallbackのままなら、08:30/09:30のローカルスケジュールはhistorical ETL全体を再実行せず、レポートだけを再試行し、成功後にdata branchとPagesへ反映する
-- 全時間帯の原始成果物ではなく圧縮fact packetと限定された主要区間の根拠を渡す
-- fact packetには `controllerDiagnosis`, `stageAttribution`, `bandQuality`, `freezeImpact`, `coverageContext`, `rollingPatternContext` などの計算済みフィールドを含める
-- fallback自然文、全hourly diagnostics、SHA fingerprint、file pathはプロンプトから除外
-
-既定値:
-
-```text
-OPENAI_DAILY_REPORT_MAX_CALLS_PER_RUN=2
-OPENAI_DAILY_REPORT_LATEST_ONLY=true
-OPENAI_DAILY_REPORT_MODEL=gpt-4o-mini
-OPENAI_DAILY_REPORT_LOCALIZATION_MODEL=gpt-4o-mini
-OPENAI_DAILY_REPORT_HTTP_ATTEMPTS=2
-OPENAI_DAILY_REPORT_TIMEOUT_SECONDS=90
-OPENAI_DAILY_REPORT_LOCALIZATION_TIMEOUT_SECONDS=180
-```
-
-論理予算とHTTP試行回数は異なります。`OPENAI_DAILY_REPORT_HTTP_ATTEMPTS=2`は論理呼び出し内で再試行可能なHTTP応答に対して1回の再試行を許可します。この通信試行は追加の論理予算を消費しないため、論理予算は実際のリクエスト回数や課金のハード上限ではありません。追加ローカライズ/検証再試行は論理枠を消費し、予算を3に設定するなど残り枠がある場合に限ります。予算の増加は既定動作ではなく運用者の明示的な選択です。
-
-GitHub Actionsのrepository secret名は`OPENAI_API_KEY`のままでも構いませんが、workflow内ではプロジェクト専用の実行時変数`TOKYO_GRID_EMS_OPENAI_API_KEY`にマッピングします。モデル・予算・timeoutはworkflowのrepository variablesで渡せます。ETLの有効化フラグも`run_batch.py`プロセスに届く必要があり、キー注入だけではこの条件を代替できません。
-
----
-
-## JSONパス
-
-```text
-web/public/reports/ai/daily/index.json
-web/public/reports/ai/daily/ko/index.json
-web/public/reports/ai/daily/en/index.json
-web/public/reports/ai/daily/ja/index.json
-web/public/reports/ai/daily/{locale}/YYYY-MM-DD.json
-```
-
-ルートの `reports/ai/daily/YYYY-MM-DD.json` は後方互換用の韓国語レポートです。
+</details>

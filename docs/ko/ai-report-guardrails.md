@@ -1,10 +1,8 @@
-# AI 운영 리포트 가드레일
+# 이전 v5 운영 리포트의 검증 규칙
 
-새 v8 리포트의 근거 선택·실패 처리 방식은 [운영 리포트 탭](ops-report-tab.md)에 정리했습니다. 아래의 자유 서술·번역 가드레일은 기존 리포트 형식에 해당합니다.
+**현재 v8:** Python이 수치와 본문을 만듭니다. GPT-6 Luna가 선택한 근거는 원본과 대조한 후에만 표시합니다. [v8 설정과 복구](ops-report-tab.md#v8)를 참고하세요.
 
-이 문서는 TokyoGridEMS의 일일 AI 운영 리포트가 어떻게 근거 없는 해설을 피하고, 운영자가 신뢰할 수 있는 형태로 생성되는지 설명합니다.
-
-리포트 생성기는 자유 대화형 챗봇이 아닙니다. Python이 사실과 지표를 계산하고, OpenAI가 해설을 작성하며, deterministic merge layer가 최종 JSON을 검증한 뒤 대시보드에 표시하는 운영 리포팅 파이프라인입니다.
+아래는 보관된 **v5** 리포트의 해설·번역을 검토하기 위한 기록입니다. 당시에는 Python이 수치를 계산하고 AI가 작성한 글을 규칙으로 검증했습니다. 이 과정을 새 리포트에 적용하거나 과거 파일을 다시 생성하지 않습니다.
 
 언어: [English](../en/ai-report-guardrails.md) · [日本語](../ja/ai-report-guardrails.md)
 
@@ -107,33 +105,13 @@ OpenAI는 자연어 해설 레이어를 만듭니다. 최종 사실 판단의 �
 
 ---
 
-## 유지보수 체크리스트
+## v5 회귀 검증
 
-모델 feature, post-processing guard, report field를 추가하거나 이름을 바꿀 때는 다음을 확인합니다.
+기존 리포트와 v8의 표시 호환성은 보관된 입력과 모의 응답으로 점검합니다. 과거 본문을 덮어쓰거나 실제 모델을 호출하지 않습니다.
 
-1. AI report feature catalog에 추가합니다.
-2. OpenAI가 다른 이름으로 부를 가능성이 있으면 alias를 추가합니다.
-3. 실제 튜닝 대상일 때만 recommendation whitelist에 추가합니다.
-4. hypothesis filtering과 recommendation linking 테스트를 갱신합니다.
-5. AI report 단위 테스트를 실행합니다.
-6. 공개 전 최신 1일 리포트를 로컬에서 생성해 확인합니다.
-
-권장 테스트:
-
-```powershell
-py -3 -m pytest tests\test_ai_daily_report.py -q
-py -3 -m pytest -q
+```bash
+python -m pytest -q tests/test_ai_daily_report.py tests/test_ops_brief_dashboard.py tests/test_luna_ops_brief.py
 ```
-
-최신 1일 리포트 smoke test:
-
-```powershell
-$env:OPENAI_DAILY_REPORT_MODEL='gpt-4o-mini'
-$env:OPENAI_DAILY_REPORT_LOCALIZATION_MODEL='gpt-4o-mini'
-py -3 python\eval\ai_daily_report.py --public-dir web\public --out-dir tmp_ai_report_check --max-days 1 --languages ko,en,ja --use-openai --overwrite-existing --openai-max-calls 3
-```
-
-생성된 JSON과 UI를 확인한 뒤 `tmp_ai_report_check`는 삭제합니다.
 
 ---
 
