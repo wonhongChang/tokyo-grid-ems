@@ -67,14 +67,13 @@ function yDomain(
   rows: ChartRow[],
   hasActual: boolean,
   showBands: boolean,
-  showTepco: boolean,
   step: number,
 ): [number, number] {
   const vals: number[] = rows.flatMap(r => [
     r.forecast,
     ...(showBands ? [r.p95Base, r.p95Base + r.p95Fill] : []),
     ...(hasActual && r.actual != null ? [r.actual] : []),
-    ...(showTepco && r.tepcoForecast != null ? [r.tepcoForecast] : []),
+    ...(r.tepcoForecast != null ? [r.tepcoForecast] : []),
   ])
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -172,7 +171,7 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
   const data = buildChartData(forecast, locale, showTepco, actual)
   const hasActual = data.some(r => r.actual != null)
   const hasTepcoFc = data.some(r => r.tepcoForecast != null)
-  const domain = yDomain(data, hasActual, showBands, showTepco, powerAxisStep(locale))
+  const domain = yDomain(data, hasActual, showBands, powerAxisStep(locale))
   const fmtAxis = (v: number) => formatPowerDisplayValue(v, locale)
   const labels = metricLabels(locale)
   const tooltipLabels = {
@@ -225,14 +224,12 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
           <ComposedChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis dataKey="hour" tick={{ fontSize: 11 }} interval={5} />
-            {/* The transparent base of the stacked interval would otherwise pull the axis down to zero. */}
             <YAxis
               yAxisId="power"
               tickFormatter={fmtAxis}
               tick={{ fontSize: 11 }}
               tickMargin={4}
               domain={domain}
-              allowDataOverflow
               width={40}
             />
             <Tooltip content={<CustomTooltip labels={tooltipLabels} locale={locale} />} />
