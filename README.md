@@ -10,9 +10,9 @@ Tokyo Grid EMS forecasts **hourly electricity demand in the Tokyo service area**
 
 On **Today**, the blue line is the production model’s forecast (the **Champion**), the shaded band is its 95% prediction interval, and the orange line shows demand observed so far. When available, use **TEPCO forecast** to add the comparison line.
 
-![Today’s demand, model forecast and prediction interval above the separate next-hour forecast](docs/assets/forecast-dashboard.png)
+![Today’s demand, model forecast and prediction interval, with the next-hour forecast history expanded](docs/assets/forecast-dashboard.png)
 
-*Public dashboard, December 12, 2026. The forecast issued at 13:29 and confirmed online at 13:33 covers average demand from 14:00 to 15:00. Times are Japan Standard Time (JST).*
+*December 12, 2026 (JST). The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
 
 The **Next-hour forecast** (SD-H1-P50) averages a direct estimate based on recent observations with the Champion forecast from the same run. It is issued separately on eligible regular intraday runs and never replaces the daily curve. For each hour, we compare the last H1 forecast confirmed online before the hour began with **its paired Champion forecast**, using the same observed demand.
 
