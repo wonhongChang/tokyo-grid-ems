@@ -32,6 +32,8 @@ interface Translations {
   actual: string
   forecastRange: string
   tepcoForecast: string
+  showTepcoForecast: string
+  hideTepcoForecast: string
   loading: string
   noData: string
   insufficientData: string
@@ -92,6 +94,8 @@ const KO: Translations = {
   actual: '실적',
   forecastRange: '자체 모델 95% 구간',
   tepcoForecast: 'TEPCO 예측',
+  showTepcoForecast: 'TEPCO 예측선 표시',
+  hideTepcoForecast: 'TEPCO 예측선 숨기기',
   loading: '로딩 중…',
   noData: '데이터 없음',
   insufficientData: '예측에 충분한 과거 데이터가 없습니다',
@@ -153,6 +157,8 @@ const EN: Translations = {
   actual: 'Actual',
   forecastRange: 'Our model’s 95% interval',
   tepcoForecast: 'TEPCO forecast',
+  showTepcoForecast: 'Show TEPCO forecast',
+  hideTepcoForecast: 'Hide TEPCO forecast',
   loading: 'Loading…',
   noData: 'No data available',
   insufficientData: 'Insufficient historical data for forecast',
@@ -214,6 +220,8 @@ const JA: Translations = {
   actual: '実績',
   forecastRange: '当モデルの95%予測区間',
   tepcoForecast: 'TEPCO予測',
+  showTepcoForecast: 'TEPCOの予測線を表示',
+  hideTepcoForecast: 'TEPCOの予測線を非表示',
   loading: '読み込み中…',
   noData: 'データなし',
   insufficientData: '予測に必要な過去データが不足しています',

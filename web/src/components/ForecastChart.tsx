@@ -25,7 +25,7 @@ interface ChartRow {
   p95Fill: number
 }
 
-function buildChartData(forecast: ForecastPoint[], locale: Locale, actual?: ActualPoint[]): ChartRow[] {
+function buildChartData(forecast: ForecastPoint[], locale: Locale, showTepco: boolean, actual?: ActualPoint[]): ChartRow[] {
   return forecast.map(f => {
     const h = f.ts.substring(11, 13)
     const act = actual?.find(a => a.ts.substring(11, 13) === h)
@@ -35,7 +35,7 @@ function buildChartData(forecast: ForecastPoint[], locale: Locale, actual?: Actu
     const observedUsagePct = act?.supplyMw != null && act.supplyMw > 0 && isObservedActual
       ? act.usagePct ?? (act.actualMw! / act.supplyMw) * 100
       : null
-    const tepcoUsagePct = act?.supplyMw != null && act.supplyMw > 0 && act.tepcoForecastMw != null
+    const tepcoUsagePct = showTepco && act?.supplyMw != null && act.supplyMw > 0 && act.tepcoForecastMw != null
       ? (act.tepcoForecastMw / act.supplyMw) * 100
       : null
     const modelUsagePct = act?.supplyMw != null && act.supplyMw > 0
@@ -67,14 +67,14 @@ function yDomain(
   rows: ChartRow[],
   hasActual: boolean,
   showBands: boolean,
-  showModelLine: boolean,
+  showTepco: boolean,
   step: number,
 ): [number, number] {
   const vals: number[] = rows.flatMap(r => [
-    ...(showModelLine ? [r.forecast] : []),
+    r.forecast,
     ...(showBands ? [r.p95Base, r.p95Base + r.p95Fill] : []),
     ...(hasActual && r.actual != null ? [r.actual] : []),
-    ...(r.tepcoForecast != null ? [r.tepcoForecast] : []),
+    ...(showTepco && r.tepcoForecast != null ? [r.tepcoForecast] : []),
   ])
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
@@ -134,11 +134,14 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
   return (
     <div style={{ background: '#fff', border: '1px solid #e2e8f0', padding: '8px 12px', borderRadius: 6, fontSize: 12 }}>
       <div style={{ fontWeight: 600, marginBottom: 4 }}>{label}</div>
-      {row.tepcoForecast != null && (
-        <div style={{ color: '#7c3aed' }}>{labels.tepcoForecast}: {fmt(row.tepcoForecast)}</div>
-      )}
       {row.actual != null && (
         <div style={{ color: '#ea580c' }}>{labels.actual}: {fmt(row.actual)}</div>
+      )}
+      {row.forecast != null && (
+        <div style={{ color: '#2563eb' }}>{labels.modelForecast}: {fmt(row.forecast)}</div>
+      )}
+      {row.tepcoForecast != null && (
+        <div style={{ color: '#7c3aed' }}>{labels.tepcoForecast}: {fmt(row.tepcoForecast)}</div>
       )}
       {point?.supply != null && (
         <div style={{ color: '#0f766e' }}>{labels.supply}: {fmt(point.supply)}</div>
@@ -152,11 +155,8 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
               : labels.modelEstimatedUsageRate}: {fmtPct(point.usagePct)}
         </div>
       )}
-      {row.forecast != null && (
-        <div style={{ color: '#2563eb' }}>{labels.modelForecast}: {fmt(row.forecast)}</div>
-      )}
       {row.p95Base != null && (
-        <div style={{ color: '#93c5fd' }}>
+        <div style={{ color: '#475569' }}>
           {labels.forecastRange}: [{formatPowerDisplayValue(row.p95Base, locale)}, {formatPowerDisplayValue(row.p95Base + row.p95Fill, locale)}] {powerUnit(locale)}
         </div>
       )}
@@ -166,14 +166,13 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
 
 export function ForecastChart({ forecast, actual, showBands = true }: Props) {
   const { t, locale } = useT()
-  const [showModelForecast, setShowModelForecast] = useState(false)
+  const [showTepco, setShowTepco] = useState(false)
   if (forecast.length === 0) return null
 
-  const data = buildChartData(forecast, locale, actual)
+  const data = buildChartData(forecast, locale, showTepco, actual)
   const hasActual = data.some(r => r.actual != null)
   const hasTepcoFc = data.some(r => r.tepcoForecast != null)
-  const showModelLine = !hasTepcoFc || showModelForecast
-  const domain = yDomain(data, hasActual, showBands, showModelLine, powerAxisStep(locale))
+  const domain = yDomain(data, hasActual, showBands, showTepco, powerAxisStep(locale))
   const fmtAxis = (v: number) => formatPowerDisplayValue(v, locale)
   const labels = metricLabels(locale)
   const tooltipLabels = {
@@ -196,33 +195,27 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
             <span>{t.actual}</span>
           </div>
         )}
-        {hasTepcoFc && (
-          <div className="legend-item">
-            <div className="legend-dot" style={{ background: '#7c3aed', height: 3 }} />
-            <span>{t.tepcoForecast}</span>
-          </div>
-        )}
-        {hasTepcoFc ? (
-          <button
-            type="button"
-            className={`legend-toggle${showModelForecast ? ' active' : ''}`}
-            onClick={() => setShowModelForecast(v => !v)}
-            aria-pressed={showModelForecast}
-          >
-            <div className="legend-dot" style={{ background: '#2563eb', height: 3 }} />
-            <span>{t.modelForecast}</span>
-          </button>
-        ) : (
-          <div className="legend-item">
-            <div className="legend-dot" style={{ background: '#2563eb', height: 3 }} />
-            <span>{t.modelForecast}</span>
-          </div>
-        )}
+        <div className="legend-item">
+          <div className="legend-dot" style={{ background: '#2563eb', height: 3 }} />
+          <span>{t.modelForecast}</span>
+        </div>
         {showBands && (
           <div className="legend-item">
             <div className="legend-dot" style={{ background: '#93c5fd', height: 8, borderRadius: 2 }} />
             <span>{t.forecastRange}</span>
           </div>
+        )}
+        {hasTepcoFc && (
+          <button
+            type="button"
+            className="legend-toggle"
+            onClick={() => setShowTepco(v => !v)}
+            aria-pressed={showTepco}
+            title={showTepco ? t.hideTepcoForecast : t.showTepcoForecast}
+          >
+            <span className="legend-dot" style={{ background: '#7c3aed' }} />
+            <span>{t.tepcoForecast}</span>
+          </button>
         )}
       </div>
 
@@ -232,12 +225,14 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
           <ComposedChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
             <XAxis dataKey="hour" tick={{ fontSize: 11 }} interval={5} />
+            {/* The transparent base of the stacked interval would otherwise pull the axis down to zero. */}
             <YAxis
               yAxisId="power"
               tickFormatter={fmtAxis}
               tick={{ fontSize: 11 }}
               tickMargin={4}
               domain={domain}
+              allowDataOverflow
               width={40}
             />
             <Tooltip content={<CustomTooltip labels={tooltipLabels} locale={locale} />} />
@@ -249,11 +244,9 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
               </>
             )}
 
-            {showModelLine && (
-              <Line yAxisId="power" type="monotone" dataKey="forecast" stroke="#2563eb" strokeWidth={2} dot={false} legendType="none" isAnimationActive={false} />
-            )}
+            <Line yAxisId="power" type="monotone" dataKey="forecast" stroke="#2563eb" strokeWidth={2} dot={false} legendType="none" isAnimationActive={false} />
 
-            {hasTepcoFc && (
+            {hasTepcoFc && showTepco && (
               <Line yAxisId="power" type="monotone" dataKey="tepcoForecast" stroke="#7c3aed" strokeWidth={2} dot={false} legendType="none" isAnimationActive={false} connectNulls={false} />
             )}
 

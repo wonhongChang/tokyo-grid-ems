@@ -207,7 +207,7 @@ body {
 
 /* ── Chart ───────────────────────────────────────────────────────────────── */
 .chart-container { margin-top: 8px; }
-.chart-legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
+.chart-legend { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 8px; font-size: 12px; }
 .chart-frame { width: 100%; }
 .chart-unit-label {
   margin: 0 0 3px 40px;
@@ -221,7 +221,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 7px;
+  padding: 5px 9px;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--card);
@@ -231,7 +231,8 @@ body {
   cursor: pointer;
 }
 .legend-toggle:hover { color: var(--text); border-color: #cbd5e1; }
-.legend-toggle.active { color: var(--accent); border-color: var(--accent); background: #eff6ff; }
+.legend-toggle[aria-pressed="true"] { color: #6d28d9; border-color: #7c3aed; background: #f5f3ff; }
+.legend-toggle:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
 .chart-tooltip {
   background: #fff;
   border: 1px solid var(--border);
