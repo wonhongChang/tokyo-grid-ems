@@ -1,0 +1,172 @@
+{
+  "schemaVersion": "1.0.0",
+  "timezone": "Asia/Tokyo",
+  "generatedAt": "2026-12-13T00:16:54+09:00",
+  "date": "2026-12-12",
+  "availability": "ok",
+  "model": {
+    "name": "lgbm_quantile_q50_intraday_residual",
+    "family": "lgbm_quantile_q50"
+  },
+  "summary": {
+    "comparableHours": 23,
+    "modelMaeMw": 351.3,
+    "tepcoMaeMw": 273.5,
+    "modelWapePct": 1.2,
+    "tepcoWapePct": 0.94,
+    "modelRmseMw": 457.7,
+    "tepcoRmseMw": 422.4,
+    "modelMaxErrorMw": 1351.2,
+    "tepcoMaxErrorMw": 1520.0,
+    "modelMaxErrorHour": 8,
+    "tepcoMaxErrorHour": 10,
+    "maeGapMw": 77.8,
+    "wapeGapPct": 0.26,
+    "verdict": "tepco_better",
+    "modelWins": 9,
+    "tepcoWins": 14,
+    "ties": 0,
+    "modelAdvantageHours": 9,
+    "tepcoAdvantageHours": 14,
+    "equalHours": 0,
+    "modelAdvantageRate": 0.391
+  },
+  "peak": {
+    "actual": {
+      "hour": 18,
+      "actualMw": 32050.0
+    },
+    "model": {
+      "hour": 18,
+      "forecastMw": 32278.2,
+      "errorAtActualPeakMw": 228.2,
+      "timeErrorHours": 0
+    },
+    "tepco": {
+      "hour": 10,
+      "forecastMw": 32620.0,
+      "errorAtActualPeakMw": 10.0,
+      "timeErrorHours": -8
+    }
+  },
+  "timeBands": [
+    {
+      "code": "overnight",
+      "label": "00-05",
+      "hours": 6,
+      "modelMaeMw": 204.2,
+      "tepcoMaeMw": 180.0,
+      "modelBiasMw": -163.9,
+      "verdict": "close"
+    },
+    {
+      "code": "morning_ramp",
+      "label": "06-10",
+      "hours": 5,
+      "modelMaeMw": 656.7,
+      "tepcoMaeMw": 642.0,
+      "modelBiasMw": -279.2,
+      "verdict": "close"
+    },
+    {
+      "code": "daytime",
+      "label": "11-15",
+      "hours": 5,
+      "modelMaeMw": 324.8,
+      "tepcoMaeMw": 238.0,
+      "modelBiasMw": 324.8,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "late_afternoon",
+      "label": "16-18",
+      "hours": 3,
+      "modelMaeMw": 229.2,
+      "tepcoMaeMw": 16.7,
+      "modelBiasMw": 15.8,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "evening",
+      "label": "19-23",
+      "hours": 4,
+      "modelMaeMw": 315.2,
+      "tepcoMaeMw": 190.0,
+      "modelBiasMw": -34.8,
+      "verdict": "tepco_better"
+    }
+  ],
+  "shape": {
+    "transitionHours": 22,
+    "modelDeltaMaeMw": 405.7,
+    "tepcoDeltaMaeMw": 267.7,
+    "maxActualRiseMw": 2470.0,
+    "maxActualDropMw": -1300.0,
+    "maxModelRiseMw": 1741.5,
+    "maxModelDropMw": -1364.2,
+    "largestDeltaMiss": {
+      "fromHour": 7,
+      "toHour": 8,
+      "actualDeltaMw": 2470.0,
+      "modelDeltaMw": 1264.3,
+      "tepcoDeltaMw": 2050.0,
+      "modelDeltaErrorMw": -1205.7,
+      "tepcoDeltaErrorMw": -420.0,
+      "modelAbsDeltaErrorMw": 1205.7,
+      "tepcoAbsDeltaErrorMw": 420.0
+    },
+    "largeShapeBreaks": []
+  },
+  "topMisses": [
+    {
+      "hour": 8,
+      "actualMw": 31340.0,
+      "modelForecastMw": 29988.8,
+      "tepcoForecastMw": 31400.0,
+      "modelErrorMw": -1351.2,
+      "tepcoErrorMw": 60.0,
+      "modelAbsErrorMw": 1351.2,
+      "tepcoAbsErrorMw": 60.0
+    },
+    {
+      "hour": 9,
+      "actualMw": 31730.0,
+      "modelForecastMw": 30886.9,
+      "tepcoForecastMw": 32420.0,
+      "modelErrorMw": -843.1,
+      "tepcoErrorMw": 690.0,
+      "modelAbsErrorMw": 843.1,
+      "tepcoAbsErrorMw": 690.0
+    },
+    {
+      "hour": 6,
+      "actualMw": 26710.0,
+      "modelForecastMw": 27552.4,
+      "tepcoForecastMw": 27170.0,
+      "modelErrorMw": 842.4,
+      "tepcoErrorMw": 460.0,
+      "modelAbsErrorMw": 842.4,
+      "tepcoAbsErrorMw": 460.0
+    }
+  ],
+  "insights": [
+    {
+      "code": "tepco_closer_overall",
+      "severity": "warning",
+      "title": "TEPCO was closer overall.",
+      "evidence": {
+        "maeGapMw": 77.8,
+        "wapeGapPct": 0.26
+      }
+    },
+    {
+      "code": "large_single_hour_miss",
+      "severity": "warning",
+      "title": "One or more hours had a large model error.",
+      "evidence": {
+        "hour": 8,
+        "modelAbsErrorMw": 1351.2
+      }
+    }
+  ]
+}
