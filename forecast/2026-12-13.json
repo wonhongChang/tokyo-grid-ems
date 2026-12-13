@@ -11,11 +11,11 @@
   },
   "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
   "peak": {
-    "forecastMw": 32896.7,
-    "at": "2026-12-13T17:00:00+09:00",
+    "forecastMw": 34077.4,
+    "at": "2026-12-13T19:00:00+09:00",
     "interval": {
-      "p95Lower": 29146.7,
-      "p95Upper": 35336.6
+      "p95Lower": 31159.0,
+      "p95Upper": 35901.4
     }
   },
   "series": [
@@ -173,43 +173,43 @@
     },
     {
       "ts": "2026-12-13T19:00:00+09:00",
-      "forecastMw": 32203.4,
-      "p95LowerMw": 29919.9,
-      "p95UpperMw": 34486.9,
-      "p99LowerMw": 27636.4,
-      "p99UpperMw": 36770.4
+      "forecastMw": 34077.4,
+      "p95LowerMw": 31159.0,
+      "p95UpperMw": 35901.4,
+      "p99LowerMw": 28240.6,
+      "p99UpperMw": 37725.4
     },
     {
       "ts": "2026-12-13T20:00:00+09:00",
-      "forecastMw": 31801.5,
-      "p95LowerMw": 29231.8,
-      "p95UpperMw": 34371.2,
-      "p99LowerMw": 26662.1,
-      "p99UpperMw": 36940.9
+      "forecastMw": 32515.0,
+      "p95LowerMw": 30231.5,
+      "p95UpperMw": 34798.5,
+      "p99LowerMw": 27948.0,
+      "p99UpperMw": 37082.0
     },
     {
       "ts": "2026-12-13T21:00:00+09:00",
-      "forecastMw": 31204.0,
-      "p95LowerMw": 28634.3,
-      "p95UpperMw": 33773.7,
-      "p99LowerMw": 26064.6,
-      "p99UpperMw": 36343.4
+      "forecastMw": 31817.4,
+      "p95LowerMw": 29533.9,
+      "p95UpperMw": 34100.9,
+      "p99LowerMw": 27250.4,
+      "p99UpperMw": 36384.4
     },
     {
       "ts": "2026-12-13T22:00:00+09:00",
-      "forecastMw": 29923.7,
-      "p95LowerMw": 27539.5,
-      "p95UpperMw": 32307.9,
-      "p99LowerMw": 25155.3,
-      "p99UpperMw": 34692.1
+      "forecastMw": 30369.8,
+      "p95LowerMw": 27800.1,
+      "p95UpperMw": 32939.5,
+      "p99LowerMw": 25230.4,
+      "p99UpperMw": 35509.2
     },
     {
       "ts": "2026-12-13T23:00:00+09:00",
-      "forecastMw": 28106.1,
-      "p95LowerMw": 25721.9,
-      "p95UpperMw": 30490.3,
-      "p99LowerMw": 23337.7,
-      "p99UpperMw": 32874.5
+      "forecastMw": 28386.9,
+      "p95LowerMw": 25817.2,
+      "p95UpperMw": 30956.6,
+      "p99LowerMw": 23247.5,
+      "p99UpperMw": 33526.3
     }
   ],
   "intervalCalibration": {
@@ -217,7 +217,7 @@
     "availability": "ok",
     "method": "lead_aware_conformal_target_width",
     "source": "finalized_actual_vs_issued_forecast",
-    "issuedAt": "2026-12-13T17:30:48+09:00",
+    "issuedAt": "2026-12-13T19:26:25+09:00",
     "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3",
     "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
     "floorsMwByTimeBand": {},
@@ -225,12 +225,10 @@
       "availability": "ok",
       "application": "replace_symmetric_p95_half_width",
       "targetWidthsMwByHour": {
-        "18": 2143.6,
-        "19": 2283.5,
-        "20": 2569.7,
-        "21": 2569.7,
-        "22": 2384.2,
-        "23": 2384.2
+        "20": 2283.5,
+        "21": 2283.5,
+        "22": 2569.7,
+        "23": 2569.7
       },
       "detailsByHour": {
         "0": {
@@ -540,23 +538,40 @@
           "application": "native_fallback"
         },
         "18": {
-          "leadBand": "0_2h",
+          "leadBand": null,
           "timeBand": "late_afternoon",
           "groups": {
             "same_regime": {
-              "samples": 15,
-              "days": 5,
-              "quantileMw": 1880.0
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             },
             "all_regime": {
-              "samples": 57,
-              "days": 19,
-              "quantileMw": 2041.5
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             }
           },
-          "application": "lead_target"
+          "application": "native_fallback"
         },
         "19": {
+          "leadBand": null,
+          "timeBand": "evening",
+          "groups": {
+            "same_regime": {
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
+            },
+            "all_regime": {
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
+            }
+          },
+          "application": "native_fallback"
+        },
+        "20": {
           "leadBand": "0_2h",
           "timeBand": "evening",
           "groups": {
@@ -573,70 +588,53 @@
           },
           "application": "lead_target"
         },
-        "20": {
-          "leadBand": "2_4h",
-          "timeBand": "evening",
-          "groups": {
-            "same_regime": {
-              "samples": 25,
-              "days": 5,
-              "quantileMw": 2447.3
-            },
-            "all_regime": {
-              "samples": 95,
-              "days": 19,
-              "quantileMw": 1726.5
-            }
-          },
-          "application": "lead_target"
-        },
         "21": {
-          "leadBand": "2_4h",
+          "leadBand": "0_2h",
           "timeBand": "evening",
           "groups": {
             "same_regime": {
               "samples": 25,
               "days": 5,
-              "quantileMw": 2447.3
+              "quantileMw": 2174.8
             },
             "all_regime": {
               "samples": 95,
               "days": 19,
-              "quantileMw": 1726.5
+              "quantileMw": 1675.0
             }
           },
           "application": "lead_target"
         },
         "22": {
-          "leadBand": "4_8h",
+          "leadBand": "2_4h",
           "timeBand": "evening",
           "groups": {
             "same_regime": {
               "samples": 25,
               "days": 5,
-              "quantileMw": 2270.7
+              "quantileMw": 2447.3
             },
             "all_regime": {
               "samples": 95,
               "days": 19,
-              "quantileMw": 1866.3
+              "quantileMw": 1726.5
             }
           },
           "application": "lead_target"
         },
         "23": {
-          "leadBand": "4_8h",
+          "leadBand": "2_4h",
           "timeBand": "evening",
           "groups": {
             "same_regime": {
               "samples": 25,
               "days": 5,
-              "quantileMw": 2270.7
+              "quantileMw": 2447.3
             },
             "all_regime": {
               "samples": 95,
               "days": 19,
-              "quantileMw": 1866.3
+              "quantileMw": 1726.5
             }
           },
           "application": "lead_target"
@@ -671,7 +669,9 @@
       13,
       14,
       15,
-      16
+      16,
+      17,
+      18
     ]
   }
 }
