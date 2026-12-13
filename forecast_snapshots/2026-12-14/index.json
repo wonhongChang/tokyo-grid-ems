@@ -1,33 +1,9 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2026-12-14T06:25:52+09:00",
+  "generatedAt": "2026-12-14T07:31:09+09:00",
   "targetDate": "2026-12-14",
   "snapshots": [
-    {
-      "targetDate": "2026-12-14",
-      "generatedAt": "2026-12-13T08:32:05+09:00",
-      "runType": "intraday",
-      "path": "forecast_snapshots/2026-12-14/2026-12-13T08-32-05-09-00.json",
-      "model": {
-        "name": "lgbm_quantile_q50",
-        "version": "mvp-1",
-        "nWeeks": 12,
-        "contract": "v14-r2-source-robust-day-ahead",
-        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
-      },
-      "peak": {
-        "forecastMw": 38738.0,
-        "at": "2026-12-14T18:00:00+09:00",
-        "interval": {
-          "p95Lower": 34988.0,
-          "p95Upper": 41380.5
-        }
-      },
-      "observedActualHoursAtGeneration": 0,
-      "fallbackActualHoursAtGeneration": 0,
-      "lastObservedActualHour": null
-    },
     {
       "targetDate": "2026-12-14",
       "generatedAt": "2026-12-13T09:32:34+09:00",
@@ -382,6 +358,30 @@
         "interval": {
           "p95Lower": 36079.7,
           "p95Upper": 41664.7
+        }
+      },
+      "observedActualHoursAtGeneration": 6,
+      "fallbackActualHoursAtGeneration": 0,
+      "lastObservedActualHour": 5
+    },
+    {
+      "targetDate": "2026-12-14",
+      "generatedAt": "2026-12-14T07:31:09+09:00",
+      "runType": "etl",
+      "path": "forecast_snapshots/2026-12-14/2026-12-14T07-31-09-09-00.json",
+      "model": {
+        "name": "lgbm_quantile_q50_intraday_residual",
+        "version": "mvp-1",
+        "nWeeks": 12,
+        "contract": "v14-r2-source-robust-day-ahead",
+        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
+      },
+      "peak": {
+        "forecastMw": 38904.5,
+        "at": "2026-12-14T09:00:00+09:00",
+        "interval": {
+          "p95Lower": 36121.7,
+          "p95Upper": 41687.3
         }
       },
       "observedActualHoursAtGeneration": 6,
