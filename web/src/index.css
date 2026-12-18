@@ -101,6 +101,10 @@ body {
 }
 .tab-btn {
   flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   padding: 12px 20px;
   border: none;
   background: none;
@@ -112,6 +116,7 @@ body {
   white-space: nowrap;
   transition: color 0.15s, border-color 0.15s;
 }
+.tab-btn .badge { font-size: 10px; padding: 1px 5px; }
 .tab-btn:hover { color: var(--text); }
 .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 .tab-btn:disabled { color: var(--text-secondary); opacity: 0.35; cursor: not-allowed; }
@@ -328,6 +333,7 @@ body {
 .date-header { margin-bottom: 16px; }
 .date-header h2 { font-size: 18px; font-weight: 700; }
 .date-header p { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.forecast-time { display: flex; flex-wrap: wrap; gap: 2px 12px; }
 
 .loading { padding: 48px; text-align: center; color: var(--text-secondary); }
 .error-msg { padding: 16px 24px; color: var(--critical-text); background: var(--critical-bg); border-bottom: 1px solid var(--critical-border); }
@@ -731,6 +737,20 @@ body {
 }
 
 @media (max-width: 640px) {
+  .tabs .inner { padding: 0 6px; }
+  .tab-btn {
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 46px;
+    padding: 6px 3px;
+    gap: 2px;
+    font-size: 13px;
+  }
+  .peak-stat-label { text-wrap: balance; line-break: strict; }
+  .peak-stat-label:lang(ko), .peak-stat-label:lang(ja) { word-break: keep-all; }
+  .status-bar .inner { gap: 6px 12px; }
+  .status-item { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
+  .status-label { text-transform: none; letter-spacing: 0; font-size: 12px; }
   .app-header .inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .app-header .spacer { display: none; }
   .lang-switcher { justify-self: start; }
@@ -767,12 +787,19 @@ body {
     width: fit-content;
   }
 }
-.next-hour { margin-top: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 374px) {
+  .tab-btn { font-size: 12px; padding-inline: 1px; }
+  .tabs .inner { padding-inline: 2px; }
+  .tab-btn span { white-space: normal; word-break: keep-all; }
+}
+.next-hour { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .next-hour header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .next-hour header h3 { margin: 0; font-size: 16px; }
 .next-hour small, .next-hour p { color: var(--text-secondary); }
 .next-hour p { font-size: 13px; margin: 6px 0; }
 .next-hour strong { font-size: 22px; display: inline-block; margin: 8px 14px 0 0; }
 .next-hour span, .next-hour li { font-size: 14px; }
+.next-hour .estimate, .next-hour .score { display: inline-block; white-space: nowrap; }
+.next-hour .score { font-size: inherit; }
 .next-hour ul { list-style: none; padding: 0; max-height: 22rem; overflow: auto; }
 .next-hour li { padding: 12px 0; border-bottom: 1px solid var(--border); }

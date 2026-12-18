@@ -41,7 +41,7 @@ function usageMetricLabels(locale: Locale) {
   if (locale === 'ja') return {
     observed: '最大実績使用率', tepco: 'TEPCO予測最大使用率',
     model: 'モデル予測最大使用率', modelDetails: 'モデルの予測使用率',
-    tepcoSupply: 'TEPCO使用率ピーク時の供給力', modelSupply: 'モデル使用率ピーク時の供給力',
+    tepcoSupply: 'TEPCO使用率\u200bピーク時の供給力', modelSupply: 'モデル使用率\u200bピーク時の供給力',
   }
   return {
     observed: '최대 실측 사용률', tepco: 'TEPCO 예상 최대 사용률',
@@ -269,19 +269,29 @@ function TodayPeakCard({ actual, forecast, severity, peakTempC }: {
 
 // ── Yesterday Tab ─────────────────────────────────────────────────────────────
 
-function YesterdayTab({ date, latest }: { date: string; latest: LatestSummary | null }) {
+function YesterdayTab({ date, status }: { date: string; status: StatusJSON }) {
   const { t, fmtDate } = useT()
   const forecast = useFetch<ForecastJSON>(`${BASE}forecast/${date}.json`)
   const alerts   = useFetch<AlertsJSON>(`${BASE}alerts/${date}.json`)
   const actual   = useFetch<ActualJSON>(`${BASE}actual/${date}.json`)
 
   const loading = forecast.loading || alerts.loading || actual.loading
+  const latest = status.latest?.date === date ? status.latest : null
+  const points = actual.data?.date === date ? actual.data.series : []
+  const observed = points.filter(isObservedActual)
+  const partial = points.length > 0 && observed.length < 24
+  const provisional = partial || (status.lastFinalizedDate && status.lastFinalizedDate < date)
+  // A provisional daily summary may have a TEPCO substitute at its peak.
+  const peak = observed.reduce<ActualPoint | null>((best, p) => !best || p.actualMw! > best.actualMw! ? p : best, null)
+  const summary = latest && (provisional || !status.lastFinalizedDate)
+    ? { ...latest, peakActualMw: peak?.actualMw ?? null, peakActualAt: peak?.ts ?? null }
+    : latest
 
   return (
     <div className="tab-content">
       <div className="date-header">
         <h2>{fmtDate(date)}</h2>
-        <p>{t.latestDataSubtitle}</p>
+        <p>{provisional ? t.provisionalDay : t.latestDataSubtitle}</p>
       </div>
       {(actual.error || forecast.error || alerts.error) && <p className="error-msg" role="status">{t.refreshUnverified}</p>}
 
@@ -289,7 +299,7 @@ function YesterdayTab({ date, latest }: { date: string; latest: LatestSummary | 
 
       {!loading && (
         <>
-          {latest && <ActualPeakCard s={latest} />}
+          {summary && <ActualPeakCard s={summary} />}
           {alerts.data && <AlertsList alerts={alerts.data} />}
 
           {forecast.data?.availability === 'not_yet_available' && (
@@ -305,13 +315,16 @@ function YesterdayTab({ date, latest }: { date: string; latest: LatestSummary | 
           )}
         </>
       )}
+      <NextHour data={status.hourlyNext} date={date} />
     </div>
   )
 }
 
 // ── Forecast Tab ──────────────────────────────────────────────────────────────
 
-function ForecastTab({ date, summary, showBands = false }: { date: string | null; summary: ForecastSummary | null; showBands?: boolean }) {
+function ForecastTab({ date, summary, showBands = false, hourlyNext }: {
+  date: string | null; summary: ForecastSummary | null; showBands?: boolean; hourlyNext?: StatusJSON['hourlyNext']
+}) {
   const { t, fmtDate } = useT()
   const forecast = useFetch<ForecastJSON>(date ? `${BASE}forecast/${date}.json` : null)
   const actual   = useFetch<ActualJSON>(date ? `${BASE}actual/${date}.json` : null)
@@ -334,7 +347,10 @@ function ForecastTab({ date, summary, showBands = false }: { date: string | null
       <div className="date-header">
         <h2>{fmtDate(date)}</h2>
         <p>{subtitle}</p>
-        {!forecast.error && summary?.forecastBuiltAt && <p>{t.forecastBuilt}: {summary.forecastBuiltAt.slice(0,19).replace('T',' ')} JST · {t.publicationUnknown}</p>}
+        {!forecast.error && summary?.forecastBuiltAt && <p className="forecast-time">
+          <span>{t.forecastBuilt}: {summary.forecastBuiltAt.slice(0,19).replace('T',' ')} JST</span>
+          <span>{t.publicationUnknown}</span>
+        </p>}
       </div>
       {(actual.error || forecast.error || alerts.error) && <p className="error-msg" role="status">{t.refreshUnverified}</p>}
 
@@ -366,6 +382,7 @@ function ForecastTab({ date, summary, showBands = false }: { date: string | null
           )}
         </>
       )}
+      {hourlyNext && <NextHour data={hourlyNext} date={date} />}
     </div>
   )
 }
@@ -451,21 +468,21 @@ export default function App({ locale, setLocale }: AppProps) {
                   className={`tab-btn${activeTab === tab ? ' active' : ''}`}
                   onClick={() => { setActiveTab(tab); recheck() }}
                 >
-                  {tabLabels[tab]}
+                  <span>{tabLabels[tab]}</span>
                   {tab === 'yesterday' && yesterdaySev && (
-                    <>&nbsp;<span className={`badge ${yesterdaySev}`} style={{ fontSize: 10, padding: '1px 5px' }}>
+                    <span className={`badge ${yesterdaySev}`}>
                       {yesterdaySev === 'critical' ? t.severityCritical : t.severityWarning}
-                    </span></>
+                    </span>
                   )}
                   {tab === 'today' && status.today && status.today.severity !== 'info' && (
-                    <>&nbsp;<span className={`badge ${status.today.severity}`} style={{ fontSize: 10, padding: '1px 5px' }}>
+                    <span className={`badge ${status.today.severity}`}>
                       {status.today.severity === 'critical' ? t.severityCritical : t.severityWarning}
-                    </span></>
+                    </span>
                   )}
                   {tab === 'tomorrow' && status.tomorrow && status.tomorrow.severity !== 'info' && (
-                    <>&nbsp;<span className={`badge ${status.tomorrow.severity}`} style={{ fontSize: 10, padding: '1px 5px' }}>
+                    <span className={`badge ${status.tomorrow.severity}`}>
                       {status.tomorrow.severity === 'critical' ? t.severityCritical : t.severityWarning}
-                    </span></>
+                    </span>
                   )}
                 </button>
               ))
@@ -475,15 +492,14 @@ export default function App({ locale, setLocale }: AppProps) {
 
           <DataRevision.Provider value={status.lastUpdatedAt}><main>
             {activeTab === 'yesterday' && yesterdayDate
-              ? <><YesterdayTab date={yesterdayDate} latest={status.latest} /><NextHour data={status.hourlyNext} date={yesterdayDate} /></>
+              ? <YesterdayTab date={yesterdayDate} status={status} />
               : activeTab === 'yesterday'
                 ? <div className="tab-content empty-msg">{t.noHistoricalData}</div>
                 : null
             }
-            {activeTab === 'today' && (<>
-              <ForecastTab date={todayDate} summary={status.today} showBands={true} />
-              {todayDate && <NextHour data={status.hourlyNext} date={todayDate} />}
-            </>)}
+            {activeTab === 'today' && (
+              <ForecastTab date={todayDate} summary={status.today} showBands={true} hourlyNext={status.hourlyNext} />
+            )}
             {activeTab === 'tomorrow' && (
               <ForecastTab date={tomorrowDate} summary={status.tomorrow} showBands={true} />
             )}

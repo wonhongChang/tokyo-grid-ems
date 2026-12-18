@@ -1,7 +1,7 @@
 """Pages-only projection and observed data-tip receipts; standard library, no HTTP."""
 import hashlib
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
 import subprocess
@@ -110,12 +110,25 @@ def remember(root, live):
                         json.dump(proof, f, sort_keys=True, separators=(",", ":"))
 
 
+def _daily_cutoff(days, cutoff):
+    for day in sorted((d for d in days if isinstance(d, str) and d <= cutoff), reverse=True):
+        try:
+            if date.fromisoformat(day).isoformat() == day:
+                return day
+        except ValueError:
+            continue
+    return None
+
+
 def project(root, data, live=None, *, clock=lambda: datetime.now(JST)):
     status_file = root/"status.json"
     status = json.loads(status_file.read_bytes())
     today = status["today"]["date"]
     yesterday = str(datetime.fromisoformat(today).date()-timedelta(days=1))
     final = set(json.loads((root/".etl_state.json").read_bytes()).get("okDates", [])) if (root/".etl_state.json").exists() else set()
+    # coverageTo may include a provisional intraday summary before the monthly CSV arrives.
+    cutoff = min(yesterday, status.get("coverageTo") or yesterday)
+    status["lastFinalizedDate"] = _daily_cutoff(final, cutoff)
     known = lookup(live); proofs = []; rows = []
     at = clock()
     for day in [yesterday, today]:

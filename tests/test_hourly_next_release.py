@@ -128,6 +128,21 @@ def test_local_and_hosted_compare_only_confirmed_pairs(tmp_path, model):
     assert result["sampleTargets"]==1 and result["championMaeMw"]==400 and len(result["issueIds"])==1
 
 
+@pytest.mark.parametrize("ok_dates,expected", [
+    (None, None), ([], None), (["2026-11-26", "2026-11-25"], "2026-11-26"),
+    ([None, "2026-11-26junk", "2026-10-32", "2026-10-30"], "2026-10-30"),
+    (["2026-11-27", DAY], "2026-11-27"),
+])
+def test_pages_distinguishes_provisional_coverage_from_final_dates(tmp_path, ok_dates, expected):
+    write(tmp_path/"status.json", dict(today=dict(date=DAY), coverageTo="2026-11-27"))
+    if ok_dates is not None:
+        write(tmp_path/".etl_state.json", dict(okDates=ok_dates))
+    delivery.project(tmp_path, SHA, clock=lambda: ISSUE)
+    status = json.loads((tmp_path/"status.json").read_bytes())
+    assert status["coverageTo"] == "2026-11-27"
+    assert status["lastFinalizedDate"] == expected
+
+
 def test_local_mirror_keeps_prior_issues(tmp_path):
     def git(*args):
         return subprocess.run(["git","-C",str(tmp_path),*args],capture_output=True,check=True)

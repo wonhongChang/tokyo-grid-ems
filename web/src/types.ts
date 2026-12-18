@@ -28,6 +28,7 @@ export interface StatusJSON {
   timezone: string
   lastUpdatedAt: string
   coverageTo: string | null
+  lastFinalizedDate?: string | null
   availability: Availability
   missingDays: string[]
   failedDays: string[]

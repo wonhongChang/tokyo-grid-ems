@@ -16,6 +16,7 @@ function fmtTs(iso: string) {
 
 export function StatusBar({ status }: Props) {
   const { t } = useT()
+  const dailyDate = status.lastFinalizedDate ?? status.coverageTo
   return (
     <div className="status-bar">
       <div className="inner">
@@ -32,9 +33,9 @@ export function StatusBar({ status }: Props) {
           <span className="badge warning">{t.statusMissingDays(status.missingDays.length)}</span>
         </div>
       )}
-      {status.coverageTo && <div className="status-item">
-        <span className="status-label">{t.statusCoverage}</span>
-        <span className="status-value">{status.coverageTo}</span>
+      {dailyDate && <div className="status-item">
+        <span className="status-label">{status.lastFinalizedDate ? t.statusFinalized : t.statusCoverage}</span>
+        <span className="status-value">{dailyDate}</span>
       </div>}
       {status.failedDays.length > 0 && (
         <div className="status-item">

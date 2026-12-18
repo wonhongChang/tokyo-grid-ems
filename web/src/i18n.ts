@@ -9,6 +9,8 @@ interface Translations {
   appSubtitle: string
   statusUpdated: string
   statusCoverage: string
+  statusFinalized: string
+  provisionalDay: string
   statusMissingDays: (n: number) => string
   statusFailedDays: (n: number) => string
   availOk: string
@@ -70,7 +72,9 @@ const KO: Translations = {
     provisional: '잠정', final: '확정', error: '절대오차', comparison: '대상별 마지막 적격 발행 MAE', noActive: '현재 적용할 사전 예측이 없습니다.' },
   appSubtitle: 'TEPCO 전력망 모니터',
   statusUpdated: '공개 데이터 갱신',
-  statusCoverage: '일간 실측 확정일',
+  statusCoverage: '최근 일간 데이터',
+  statusFinalized: '실측 확정 기준일',
+  provisionalDay: '잠정 실측입니다. 확정 시 값이 달라질 수 있습니다.',
   statusMissingDays: (n) => `${n}일 누락`,
   statusFailedDays: (n) => `${n}일 실패`,
   availOk: '데이터 준비됨',
@@ -133,7 +137,9 @@ const EN: Translations = {
     provisional: 'provisional', final: 'final', error: 'Absolute error', comparison: 'MAE at last eligible issue per target', noActive: 'No active pre-start estimate.' },
   appSubtitle: 'TEPCO Power Grid Monitor',
   statusUpdated: 'Public data updated',
-  statusCoverage: 'Daily actuals finalized through',
+  statusCoverage: 'Latest daily data',
+  statusFinalized: 'Latest day with final readings',
+  provisionalDay: 'These readings are provisional and may change.',
   statusMissingDays: (n) => `${n} missing day${n > 1 ? 's' : ''}`,
   statusFailedDays: (n) => `${n} failed day${n > 1 ? 's' : ''}`,
   availOk: 'Data available',
@@ -196,7 +202,9 @@ const JA: Translations = {
     provisional: '速報', final: '確定', error: '絶対誤差', comparison: '対象時間ごとの最終有効予測のMAE', noActive: '現在有効な事前予測はありません。' },
   appSubtitle: 'TEPCO電力網モニター',
   statusUpdated: '公開データ更新',
-  statusCoverage: '日別実績の確定日',
+  statusCoverage: '最新の日別データ',
+  statusFinalized: '実績確定済みの最新日',
+  provisionalDay: '実績は速報値です。確定時に変更される場合があります。',
   statusMissingDays: (n) => `${n}日分欠損`,
   statusFailedDays: (n) => `${n}日分失敗`,
   availOk: 'データ取得済み',
