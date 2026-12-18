@@ -1,33 +1,9 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2026-12-18T15:31:14+09:00",
+  "generatedAt": "2026-12-18T17:24:57+09:00",
   "targetDate": "2026-12-18",
   "snapshots": [
-    {
-      "targetDate": "2026-12-18",
-      "generatedAt": "2026-12-17T21:27:01+09:00",
-      "runType": "intraday",
-      "path": "forecast_snapshots/2026-12-18/2026-12-17T21-27-01-09-00.json",
-      "model": {
-        "name": "lgbm_quantile_q50",
-        "version": "mvp-1",
-        "nWeeks": 12,
-        "contract": "v14-r2-source-robust-day-ahead",
-        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
-      },
-      "peak": {
-        "forecastMw": 42001.9,
-        "at": "2026-12-18T09:00:00+09:00",
-        "interval": {
-          "p95Lower": 39013.7,
-          "p95Upper": 43869.5
-        }
-      },
-      "observedActualHoursAtGeneration": 0,
-      "fallbackActualHoursAtGeneration": 0,
-      "lastObservedActualHour": null
-    },
     {
       "targetDate": "2026-12-18",
       "generatedAt": "2026-12-17T23:53:21+09:00",
@@ -387,6 +363,30 @@
       "observedActualHoursAtGeneration": 15,
       "fallbackActualHoursAtGeneration": 0,
       "lastObservedActualHour": 14
+    },
+    {
+      "targetDate": "2026-12-18",
+      "generatedAt": "2026-12-18T17:24:57+09:00",
+      "runType": "intraday",
+      "path": "forecast_snapshots/2026-12-18/2026-12-18T17-24-57-09-00.json",
+      "model": {
+        "name": "lgbm_quantile_q50_intraday_residual",
+        "version": "mvp-1",
+        "nWeeks": 12,
+        "contract": "v14-r2-source-robust-day-ahead",
+        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
+      },
+      "peak": {
+        "forecastMw": 38370.5,
+        "at": "2026-12-18T09:00:00+09:00",
+        "interval": {
+          "p95Lower": 35589.2,
+          "p95Upper": 41283.5
+        }
+      },
+      "observedActualHoursAtGeneration": 17,
+      "fallbackActualHoursAtGeneration": 0,
+      "lastObservedActualHour": 16
     }
   ]
 }
