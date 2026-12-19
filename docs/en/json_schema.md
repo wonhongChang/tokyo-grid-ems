@@ -311,6 +311,8 @@ Preserves bounded lead-time forecast snapshots for operational review. These fil
 
 `forecastBuild` is an optional operational-analysis field. It is not directly shown in the public UI, but it lets lead-time snapshots compare raw LightGBM, analog adjustment, guard stages, and the pre-intraday-calibration value.
 
+A regular same-day refresh can include `subhourObservation` from the same TEPCO response. `receivedAt` is the receipt time (JST); `latestAt` and `latestMw` are the last five-minute timestamp and demand in MW. `partialMeanMw` averages the `sampleCount` consecutive values from the start of the hour through that timestamp. It is not a completed hourly actual. The field is omitted if that prefix was not available before issue in the same hour. It is for evaluation only, not a forecast input.
+
 ## Retention
 - `config.yaml` controls `forecast_snapshots.retention_days` and `forecast_snapshots.max_per_day`.
 - Current default: 21 target dates, maximum 16 snapshots per target date.

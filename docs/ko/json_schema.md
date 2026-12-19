@@ -312,6 +312,8 @@ Pages 전용 선택 항목 `hourlyNext`는 status 기준 당일·전일을 담�
 
 `forecastBuild`는 운영 분석용 선택 필드입니다. 공개 UI에는 직접 표시하지 않지만, lead-time 스냅샷에서 raw LightGBM, analog 보정, guard, intraday 보정 직전 값을 비교할 수 있게 합니다.
 
+정규 당일 갱신에서는 같은 TEPCO 응답에서 얻은 `subhourObservation`을 선택적으로 저장합니다. `receivedAt`은 응답 수신 완료 시각(JST), `latestAt`과 `latestMw`는 마지막 5분 표기 시각과 수요(MW)입니다. `partialMeanMw`는 정각부터 그 시각까지 연속된 `sampleCount`개 값의 산술평균으로, 완료된 시간평균 실측이 아닙니다. 발행 전에 같은 시간대의 연속 자료를 확인하지 못하면 필드를 생략합니다. 검증용이며 예측 입력으로 쓰지 않습니다.
+
 ## 보존 정책
 - `config.yaml`의 `forecast_snapshots.retention_days`, `forecast_snapshots.max_per_day`가 제어합니다.
 - 현재 기본값은 최근 21개 target date, target date별 최대 16개 스냅샷입니다.

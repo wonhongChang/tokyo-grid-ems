@@ -11,6 +11,11 @@ services:
         read_only: true
         bind: {create_host_path: false}
       - type: bind
+        source: ${D1_RELEASE_ROOT:?missing release}/python/etl/fetch_today.py
+        target: /app/python/etl/fetch_today.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
         source: ${D1_RELEASE_ROOT:?missing release}/python/forecast
         target: /app/python/forecast
         read_only: true

@@ -2811,6 +2811,8 @@ def _write_forecast_snapshot(
     preserve_observed_forecast_hours: bool,
     stage_forecasts: dict[str, list[HourlyForecast]] | None = None,
     build_metadata: dict | None = None,
+    *,
+    subhour: dict | None = None,
 ) -> Path | None:
     snapshot_config = _forecast_snapshot_config(config)
     if not snapshot_config["enabled"] or not forecasts:
@@ -2916,7 +2918,11 @@ def _write_forecast_snapshot(
         snapshot_path = snapshot_dir / f"{base_name}-{suffix}.json"
         suffix += 1
 
-    write_json(snapshot_path, snapshot)
+    # The research observation belongs only to this D0 file, not to H1 or the origin.
+    if subhour is not None and target_date == current_date and run_type == "intraday":
+        write_json(snapshot_path, {**snapshot, "subhourObservation": subhour})
+    else:
+        write_json(snapshot_path, snapshot)
     if target_date == current_date and os.environ.get("TGEMS_H1_REGULAR") == "1":
         try:
             from python.forecast.hourly_next import regular
@@ -3872,11 +3878,14 @@ def _run_status_only(
     from python.etl.fetch_today import fetch_csv, parse_hourly, write_actual_json
 
     # Fetch today's intraday actuals from TEPCO before building forecasts/alerts
+    received = None
     try:
         text = fetch_csv()
+        fetched_at = datetime.now(tz=JST)
         date_iso, series = parse_hourly(text)
         if date_iso and series:
             write_actual_json(date_iso, series, out_dir)
+            received = fetched_at
     except SystemExit:
         pass  # fetch_csv calls sys.exit on HTTP error — treat as soft failure
     except Exception as e:
@@ -3972,6 +3981,13 @@ def _run_status_only(
         if not preserve_observed_forecast_hours
         else "intraday"
     )
+    subhour = None
+    if received is not None and date_iso == today.isoformat() and snapshot_run_type == "intraday":
+        try:
+            from python.etl.fetch_today import subhour_observation
+            subhour = subhour_observation(text, received, datetime.fromisoformat(snapshot_generated_at))
+        except Exception as exc:
+            print(f"[WARN] Optional five-minute observation skipped: {type(exc).__name__}", file=sys.stderr)
     write_json(out_dir / "forecast" / f"{today.isoformat()}.json",
                build_forecast_json(today, today_fc, config, today_model, out_dir=out_dir,
                                    generated_at=snapshot_generated_at,
@@ -3990,6 +4006,7 @@ def _run_status_only(
         preserve_observed_forecast_hours,
         today_build.stages,
         today_build.metadata,
+        subhour=subhour,
     )
     _write_forecast_snapshot(
         out_dir,

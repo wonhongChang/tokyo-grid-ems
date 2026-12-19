@@ -311,6 +311,8 @@ Pages 専用の任意項目 `hourlyNext` は status 基準の当日と前日を�
 
 `forecastBuild` は運用分析用の任意フィールドです。公開UIには直接表示しませんが、lead-timeスナップショットで raw LightGBM、analog補正、guard、intraday補正直前の値を比較できます。
 
+当日の定期更新では、同じTEPCO応答から得た `subhourObservation` を任意で記録します。`receivedAt` は受信完了時刻（日本時間）、`latestAt` と `latestMw` は直近の5分値の時刻と需要（MW）です。`partialMeanMw` は正時からその時刻まで欠測なく並ぶ `sampleCount` 個の値の単純平均で、1時間の確定実績ではありません。予測作成前に同じ時間帯の連続した値を確認できなければ、この項目は省略します。検証用の記録であり、予測の入力には使いません。
+
 ## 保持方針
 - `config.yaml` の `forecast_snapshots.retention_days` と `forecast_snapshots.max_per_day` が制御します。
 - 現在の既定値は、直近21個のtarget date、target dateごと最大16件です。

@@ -20,6 +20,7 @@ import argparse
 import csv
 import json
 import sys
+import unicodedata
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
@@ -42,6 +43,46 @@ def fetch_csv() -> str:
     except urllib.error.HTTPError as e:
         print(f"[TODAY] HTTP {e.code} fetching {_JUYO_URL}", file=sys.stderr)
         sys.exit(1)
+
+
+def subhour_observation(text: str, received: datetime, issued: datetime) -> dict | None:
+    """Summarize only a contiguous prefix of the issue hour, never a completed hourly actual."""
+    start = issued.replace(minute=0, second=0, microsecond=0)
+    if not start <= received <= issued:
+        return None
+
+    active = False
+    values = []
+    for row in csv.reader(text.splitlines()):
+        if not active:
+            if row[:2] == ["DATE", "TIME"] and len(row) >= 3:
+                active = unicodedata.normalize("NFKC", row[2]) == "当日実績(5分間隔値)(万kW)"
+            continue
+        if not row or not row[0].strip():
+            break
+        if len(row) < 3:
+            return None
+        value = row[2].strip()
+        if not value or value == "0":
+            continue  # Future slots in the same CSV are usually blank.
+        ts = datetime.strptime(f"{row[0]} {row[1]}", "%Y/%m/%d %H:%M").replace(tzinfo=JST)
+        if ts.date() != start.date() or ts > received:
+            return None
+        if ts < start:
+            continue
+        if ts != start + timedelta(minutes=5 * len(values)) or not value.isdecimal() or int(value) <= 0:
+            return None
+        values.append(int(value) * 10)
+
+    if not values:
+        return None
+    return {
+        "receivedAt": received.isoformat(),
+        "latestAt": (start + timedelta(minutes=5 * (len(values) - 1))).isoformat(),
+        "latestMw": values[-1],
+        "partialMeanMw": sum(values) / len(values),
+        "sampleCount": len(values),
+    }
 
 
 def _to_float(value: str) -> float | None:

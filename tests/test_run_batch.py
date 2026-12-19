@@ -1751,6 +1751,28 @@ def test_write_forecast_snapshot_retains_recent_files_and_indexes(tmp_path):
     assert root_index["dates"][0]["latest"]["fallbackActualHoursAtGeneration"] == 1
 
 
+def test_subhour_only_in_same_day_intraday_file(tmp_path, monkeypatch):
+    from python.forecast import hourly_next
+
+    seen = []
+    monkeypatch.setenv("TGEMS_H1_REGULAR", "1")
+    monkeypatch.setattr(hourly_next, "regular", lambda out, forecast, snap: seen.append(snap))
+    observation = dict(receivedAt="2024-01-02T07:14:32+09:00", latestAt="2024-01-02T07:05:00+09:00",
+                       latestMw=31200, partialMeanMw=31000, sampleCount=2)
+    for day, kind, expected in [(2, "intraday", True), (2, "etl", False), (3, "intraday", False)]:
+        target = date(2024, 1, day)
+        path = _write_forecast_snapshot(
+            tmp_path, target, [_forecast_point_at(target, h, 30000.0) for h in range(24)],
+            {"forecast_snapshots": {"enabled": True}}, "lgbm_quantile_q50",
+            "2024-01-02T07:15:00+09:00", kind, True, subhour=observation,
+        )
+        snap = json.loads(path.read_bytes())
+        assert snap.get("subhourObservation") == (observation if expected else None)
+    assert len(seen) == 2 and all("subhourObservation" not in s for s in seen)
+    assert all(b"subhourObservation" not in f.read_bytes()
+               for f in (tmp_path / "forecast_origins").rglob("*.json"))
+
+
 def test_write_forecast_snapshot_can_include_build_stage_diagnostics(tmp_path):
     target = date(2024, 1, 2)
     forecasts = [_forecast_point_at(target, hour, 30_000.0 + hour) for hour in range(2)]
