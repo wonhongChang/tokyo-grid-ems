@@ -1,25 +1,12 @@
 name: D-1 limited release audit
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: [Intraday Update]
-    branches: [main]
-    types: [completed]
 
 permissions:
   contents: read
 
 jobs:
   score:
-    # Independent of publishing. Dispatch manually for late actuals; no ETL rerun.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
-      (startsWith(github.event.workflow_run.run_started_at, '2026-12-01T1') ||
-       startsWith(github.event.workflow_run.run_started_at, '2026-12-04T1') ||
-       startsWith(github.event.workflow_run.run_started_at, '2026-12-06T1') ||
-       startsWith(github.event.workflow_run.run_started_at, '2026-12-07T1') ||
-       startsWith(github.event.workflow_run.run_started_at, '2026-12-08T1')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

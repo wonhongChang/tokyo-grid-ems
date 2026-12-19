@@ -84,6 +84,14 @@ def test_all_pages_paths_use_same_attempt_and_gate_before_deploy(workflow):
     assert cfg["permissions"]["actions"] == "read"
     jobs = [job for job in cfg["jobs"].values() if job.get("environment", {}).get("name") == "github-pages"]
     (job,) = jobs
+    restore, = (s for s in job["steps"] if s.get("name") == "Restore web/public from data branch")
+    assert "git fetch --no-tags --depth=1 origin +refs/heads/data:refs/remotes/origin/data" in restore["run"]
+    assert "RESTORED_DATA_SHA=$(git rev-parse origin/data)" in restore["run"]
+    if workflow != "deploy":
+        push, = (s["run"] for s in job["steps"] if s.get("name") == "Push web/public to data branch")
+        assert 'scripts/pages_release.py fence "$RESTORED_DATA_SHA"' in push
+        assert 'test "$(git rev-parse HEAD^)" = "$RESTORED_DATA_SHA"' in push
+        assert '--force-with-lease=refs/heads/data:$RESTORED_DATA_SHA' in push
     upload, wait, deploy, ack = job["steps"][-4:]
     assert upload["uses"] == "actions/upload-pages-artifact@v5"
     assert upload["with"]["name"] == wait["env"]["PAGES_ARTIFACT_NAME"] == deploy["with"]["artifact_name"]

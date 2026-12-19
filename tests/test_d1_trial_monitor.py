@@ -2,8 +2,10 @@ import json
 import os
 import subprocess
 from datetime import date
+from pathlib import Path
 
 import pytest
+import yaml
 
 from python.forecast import d1_component as policy
 from scripts.check_d1_trial import assess, summarize
@@ -11,6 +13,17 @@ from scripts.prepare_d1_receipt import from_public_ref
 
 
 DAY = date.fromisoformat(policy.APPROVED_TARGETS[0])
+
+
+def test_manual_audit_keeps_publication_history():
+    path = Path(__file__).resolve().parents[1] / ".github/workflows/d1-trial-audit.yml"
+    workflow = yaml.load(path.read_bytes(), Loader=yaml.BaseLoader)
+    assert set(workflow["on"]) == {"workflow_dispatch"}
+    score = workflow["jobs"]["score"]
+    assert "if" not in score
+    fetch, = (s["run"] for s in score["steps"] if s.get("run", "").startswith("git fetch "))
+    assert "--shallow-since=2026-11-26T00:00:00+09:00" in fetch
+    assert "--depth" not in fetch
 
 
 def test_switch_is_bounded_even_if_deployment_variable_is_wrong():
@@ -21,7 +34,7 @@ def test_switch_is_bounded_even_if_deployment_variable_is_wrong():
     assert not policy.requested(cfg, date(2027, 1, 1))
 
 
-def test_public_commit_monitor(tmp_path):
+def test_public_commit_monitor(tmp_path, tmp_path_factory):
     def git(*args, stamp=None):
         env = {**os.environ, "GIT_AUTHOR_NAME":"test", "GIT_COMMITTER_NAME":"test",
                "GIT_AUTHOR_EMAIL":"test@invalid", "GIT_COMMITTER_EMAIL":"test@invalid"}
@@ -59,6 +72,14 @@ def test_public_commit_monitor(tmp_path):
     s2=snap("2026-11-29T17:00:00+09:00",True)
     put(f"forecast_snapshots/{DAY}/two.json",s2)
     publish("2026-11-29T17:05:00+09:00")
+    # The first issue lives in the parent commit, but its evidence survives in the tip tree.
+    runner = tmp_path_factory.mktemp("runner")
+    git("init", "-q", str(runner))
+    ref = "refs/remotes/origin/data"
+    git("-C", str(runner), "fetch", "--no-tags", "--depth=1", tmp_path.as_uri(), f"HEAD:{ref}")
+    assert git("-C", str(runner), "rev-list", "--count", ref).strip() == b"1"
+    proof = from_public_ref(tmp_path, "HEAD", DAY)
+    assert proof and from_public_ref(runner, ref, DAY) == proof
     assert summarize(tmp_path,"HEAD",DAY)["state"]=="awaiting_finalized_24h"
     s3=snap("2026-11-30T00:05:00+09:00")
     put(f"forecast_snapshots/{DAY}/three.json",s3)

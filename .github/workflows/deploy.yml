@@ -44,7 +44,7 @@ jobs:
 
       - name: Restore web/public from data branch
         run: |
-          git fetch --no-tags origin +refs/heads/data:refs/remotes/origin/data
+          git fetch --no-tags --depth=1 origin +refs/heads/data:refs/remotes/origin/data
           echo "RESTORED_DATA_SHA=$(git rev-parse origin/data)" >> "$GITHUB_ENV"
           if git ls-remote --exit-code --heads origin data > /dev/null 2>&1; then
             git worktree add --detach /tmp/data-wt "$(git rev-parse origin/data)"
