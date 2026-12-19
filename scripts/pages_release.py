@@ -221,13 +221,24 @@ def main():
     elif a.action == "ack":
         status_receipt(sha, record=True)
     elif a.action == "check-current":
+        if os.environ.get("GAP14_ROLLBACK") == "true":
+            # The SHA pair alone does not distinguish a projected release from
+            # its regular rebuild. Still cache the live H1 receipts for stamp.
+            live = read_marker()
+            if (os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch"
+                    or os.environ.get("GITHUB_REF") != "refs/heads/main"
+                    or not live or live.get("schema") != 1 or not live.get("gap14")
+                    or live.get("data") != sha or live.get("code") != oid(os.environ["GITHUB_SHA"])):
+                raise SystemExit("rollback requires the exact live supplemental release on main")
+            output("skip", "false")
+            return
         # Primary delivery is never blocked just because optional dedup telemetry is down.
         try:
             live = read_marker(cache=True)
             known = bool(
                 live
                 and not eligible(sha, sha, True, live, os.environ["GITHUB_SHA"])
-                and status_receipt(sha)
+                and (live.get("gap14") or status_receipt(sha))
             )
         except (OSError, ValueError, KeyError):
             known = False
@@ -236,6 +247,8 @@ def main():
         dest = Path("web/dist/ops/pages_release.json")
         dest.parent.mkdir(exist_ok=True)
         mark = {"schema": 1, "data": sha, "code": oid(os.environ["GITHUB_SHA"])}
+        if os.environ.get("GAP14_DIGEST"):
+            mark["gap14"] = {"sha256": os.environ["GAP14_DIGEST"], "date": os.environ["TGEMS_GAP14_DATE"]}
         try:
             from hourly_delivery import project
             cache = marker_cache()

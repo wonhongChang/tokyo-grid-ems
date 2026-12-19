@@ -13,6 +13,7 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import sameday_refresh as sd
+from scripts import gap14
 
 SITE = "https://wonhongchang.github.io/tokyo-grid-ems/"
 
@@ -51,6 +52,7 @@ def run(base, out):
     out.mkdir(parents=True)
     sha = sd.oid(sd.git(base, "rev-parse", "HEAD"))
     start = now()
+    limited = gap14.enabled(os.environ, start)
     record = dict(schema=1, codeSha=os.environ["GITHUB_SHA"], baseSha=sha,
                   run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
                   start=start.isoformat(), date=str(start.date()), mode="preview")
@@ -66,7 +68,8 @@ def run(base, out):
         else:
             config = sd.yaml.safe_load((sd.ROOT/"config.yaml").read_bytes())
             delta = out/"delta"
-            record["status"] = sd.compute(base, delta, sha, body, received, config)
+            record["status"] = sd.compute(base, delta, sha, body, received, config,
+                                          prestart_only=limited)
             if record["status"] == "changed":
                 pr = sd.read(delta/"forecast"/f"{day}.json")
                 record["receipt"] = sd.read(delta/"ops/same_day/latest.json")
@@ -80,6 +83,8 @@ def run(base, out):
                 record["siteAfter"] = {k:v for k,v in after.items() if k!="forecast"}
     record["completedAt"] = now().isoformat()
     sd.write(out/"evidence.json", record)
+    if limited and gap14.enabled(os.environ, now()):
+        gap14.package(out, record, os.environ)
     print(json.dumps({k:record.get(k) for k in ("run","baseSha","status","siteComparison","completedAt")}))
 
 

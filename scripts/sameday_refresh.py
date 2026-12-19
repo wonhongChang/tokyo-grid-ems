@@ -128,6 +128,7 @@ def compute(
     *,
     refresh_weather=rb._extend_cache_with_forecast_weather,
     clock=lambda: datetime.now(src.JST),
+    prestart_only=False,
 ):
     dest = dest.resolve()
     base = base.resolve()
@@ -299,6 +300,18 @@ def compute(
         )
         if len(pred["series"]) != 24 or pred["model"].get("artifactSha256") != CHAMPION:
             raise ValueError("bad forecast")
+        if prestart_only:
+            # The next regular run freezes newly observed rows. Keep the *prior*
+            # pre-start vintage for the in-progress hour, including both bands.
+            if generated.hour != 14 or not received <= issue <= generated:
+                raise ValueError("invalid supplementary issue clock")
+            pred["series"][:15] = inc["series"][:15]
+            pred["intervalCalibration"]["preservedThroughHour"] = 14
+            write(scratch / "forecast" / f, pred)
+            fc, _ = rb._load_existing_forecast(scratch, day)
+            if len(fc) != 24:
+                raise ValueError("incomplete pre-start projection")
+            pred["peak"] = rb.peak_of_forecasts(fc)
         for a, b, obs in zip(inc["series"], pred["series"], rows, strict=True):
             if obs["actualSource"] == "observed" and a != b:
                 raise ValueError("observed forecast changed")
@@ -324,6 +337,8 @@ def compute(
             display_cache=display,
         )["today"]
         stamp = generated.isoformat()
+        if prestart_only:
+            today_summary["forecastBuiltAt"] = stamp
         newstatus = {**status, "today": today_summary, "lastUpdatedAt": stamp}
         receipt = dict(
             version=1,

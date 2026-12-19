@@ -2,16 +2,25 @@ name: Same-day gap preview
 on:
   schedule:
     # 02/04/14/16/18/20/22 :20 JST. Existing morning and Pages jobs are independent.
-    - cron: '20 5,7,9,11,13,17,19 * * *'
+    - cron: '20 5 * * *'
+    - cron: '20 7,9,11,13,17,19 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+env:
+  GAP_CRON: ${{ github.event.schedule }}
+  TGEMS_EXTRA_MODE: ${{ vars.TGEMS_EXTRA_MODE }}
+  TGEMS_GAP14_DATE: ${{ vars.TGEMS_GAP14_DATE }}
+  TGEMS_WRITER_FENCING_CONFIRMED: ${{ vars.TGEMS_WRITER_FENCING_CONFIRMED }}
+  TGEMS_PAGES_RECOVERY: ${{ vars.TGEMS_PAGES_RECOVERY }}
 concurrency:
   group: same-day-preview-only
   cancel-in-progress: false
 jobs:
   preview:
+    outputs:
+      candidate: ${{ steps.issue.outputs.candidate }}
     if: github.ref == 'refs/heads/main' && vars.TGEMS_EXTRA_MODE == 'preview'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -40,7 +49,15 @@ jobs:
       - if: steps.window.outputs.open == 'true'
         run: pip install -r requirements.txt
       - if: steps.window.outputs.open == 'true'
+        id: issue
         run: python scripts/hosted_preview.py --base data-wt --out "$RUNNER_TEMP/preview"
+      - if: steps.issue.outputs.candidate != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: gap14-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/preview/gap14.json
+          if-no-files-found: error
+          retention-days: 1
       - if: steps.window.outputs.open == 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -48,3 +65,81 @@ jobs:
           path: ${{ runner.temp }}/preview/evidence.json
           if-no-files-found: error
           retention-days: 90
+
+  publish:
+    needs: preview
+    if: >-
+      needs.preview.outputs.candidate != '' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'schedule' && github.event.schedule == '20 5 * * *' &&
+      github.run_attempt == '1' && vars.TGEMS_GAP14_DATE != '' &&
+      vars.TGEMS_EXTRA_MODE == 'preview' && vars.TGEMS_PAGES_RECOVERY == '1' &&
+      vars.TGEMS_WRITER_FENCING_CONFIRMED == '1'
+    permissions:
+      contents: write
+      actions: read
+    concurrency: &pages-lock
+      group: pages
+      queue: max
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: gap14-${{ github.run_id }}-1
+          path: ${{ runner.temp }}/candidate
+      - id: push
+        env:
+          CANDIDATE_SHA: ${{ needs.preview.outputs.candidate }}
+        run: |
+          git fetch --no-tags --depth=1 origin refs/heads/data
+          git worktree add --detach "$RUNNER_TEMP/data-wt" FETCH_HEAD
+          python -m scripts.gap14 publish "$RUNNER_TEMP/data-wt" "$RUNNER_TEMP/candidate/gap14.json"
+
+  deliver:
+    needs: [preview, publish]
+    if: needs.publish.outputs.sha != ''
+    permissions: &delivery
+      actions: read
+      contents: read
+      statuses: write
+      pages: write
+      id-token: write
+    concurrency: *pages-lock
+    uses: ./.github/workflows/pages-recovery.yml
+    with:
+      failed_data_sha: ${{ needs.publish.outputs.sha }}
+      release_leg: recovery
+      gap14_digest: ${{ needs.preview.outputs.candidate }}
+
+  recover:
+    needs: [preview, publish, deliver]
+    if: failure() && needs.deliver.result == 'failure' && needs.publish.outputs.sha != '' && vars.TGEMS_PAGES_RECOVERY == '1'
+    permissions: *delivery
+    concurrency: *pages-lock
+    uses: ./.github/workflows/pages-recovery.yml
+    with:
+      failed_data_sha: ${{ needs.publish.outputs.sha }}
+      release_leg: recovery-retry
+      gap14_digest: ${{ needs.preview.outputs.candidate }}
+
+  confirm:
+    needs: [preview, publish, deliver, recover]
+    if: >-
+      !cancelled() && needs.publish.outputs.sha != '' &&
+      (needs.deliver.result == 'success' || needs.recover.result == 'success')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - env:
+          GAP14_DIGEST: ${{ needs.preview.outputs.candidate }}
+          DATA_SHA: ${{ needs.publish.outputs.sha }}
+        run: python -m scripts.gap14 confirm "$DATA_SHA"

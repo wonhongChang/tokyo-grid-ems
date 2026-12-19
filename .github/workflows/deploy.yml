@@ -3,6 +3,10 @@ name: Deploy Only
 on:
   workflow_dispatch:
     inputs:
+      regular_only:
+        description: 'Rebuild regular Pages without a supplementary projection (leave data_anchor empty)'
+        type: boolean
+        default: false
       data_anchor:
         description: 'Optional verified full data SHA: reconcile the latest eligible Pages release without ETL'
         type: string
@@ -22,7 +26,7 @@ concurrency:
 
 jobs:
   reconcile:
-    if: inputs.data_anchor != '' && vars.TGEMS_PAGES_RECOVERY == '1' && github.ref == 'refs/heads/main'
+    if: inputs.data_anchor != '' && !inputs.regular_only && vars.TGEMS_PAGES_RECOVERY == '1' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/pages-recovery.yml
     with:
       failed_data_sha: ${{ inputs.data_anchor }}
@@ -56,9 +60,10 @@ jobs:
 
       - name: Check exact successful Pages revision
         id: identity
-        if: vars.TGEMS_PAGES_RECOVERY == '1'
+        if: vars.TGEMS_PAGES_RECOVERY == '1' || inputs.regular_only
         env:
           GH_TOKEN: ${{ github.token }}
+          GAP14_ROLLBACK: ${{ inputs.regular_only }}
         run: python scripts/pages_release.py check-current "$RESTORED_DATA_SHA"
       - uses: actions/setup-node@v6
         if: steps.identity.outputs.skip != 'true'

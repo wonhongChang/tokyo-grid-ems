@@ -8,6 +8,9 @@ on:
       release_leg:
         type: string
         default: recovery
+      gap14_digest:
+        type: string
+        default: ''
 
 # Caller still holds the shared Pages lock. No second queue entry or recursion.
 permissions:
@@ -18,6 +21,14 @@ permissions:
   id-token: write
 jobs:
   recover:
+    env:
+      GAP14_DIGEST: ${{ inputs.gap14_digest }}
+      GAP14_ANCHOR: ${{ inputs.failed_data_sha }}
+      GAP_CRON: ${{ github.event.schedule }}
+      TGEMS_GAP14_DATE: ${{ vars.TGEMS_GAP14_DATE }}
+      TGEMS_WRITER_FENCING_CONFIRMED: ${{ vars.TGEMS_WRITER_FENCING_CONFIRMED }}
+      TGEMS_PAGES_RECOVERY: ${{ vars.TGEMS_PAGES_RECOVERY }}
+      TGEMS_EXTRA_MODE: ${{ vars.TGEMS_EXTRA_MODE }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
@@ -60,6 +71,7 @@ jobs:
         env:
           DATA_SHA: ${{ steps.select.outputs.sha }}
         run: |
+          if [ -n "$GAP14_DIGEST" ]; then python -m scripts.gap14 project "$DATA_SHA"; fi
           python scripts/pages_release.py stamp "$DATA_SHA"
           python scripts/public_artifact_security.py pages web/dist
       - if: steps.select.outputs.needed == 'true'
@@ -77,6 +89,7 @@ jobs:
           DATA_SHA: ${{ steps.select.outputs.sha }}
         run: |
           python .github/scripts/wait_for_pages_artifact.py
+          if [ -n "$GAP14_DIGEST" ]; then python -m scripts.gap14 check-window "$DATA_SHA"; fi
           python scripts/pages_release.py fence-release "$DATA_SHA"
       - if: steps.select.outputs.needed == 'true'
         uses: actions/deploy-pages@v5
