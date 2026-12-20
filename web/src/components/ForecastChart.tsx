@@ -5,7 +5,6 @@ import {
 } from 'recharts'
 import type { ForecastPoint, ActualPoint } from '../types'
 import { useT, type Locale } from '../i18n'
-import { dec20Replay } from '../dec20Replay'
 import { formatPowerDisplayValue, powerAxisStep, powerDisplayValue, powerUnit } from '../units'
 
 interface Props {
@@ -19,8 +18,6 @@ interface ChartRow {
   forecast: number
   actual: number | null
   tepcoForecast: number | null
-  replay: number | null
-  restored: boolean
   supply: number | null
   usagePct: number | null
   usageSource: 'reported' | 'tepco_forecast' | 'model_forecast' | null
@@ -31,7 +28,6 @@ interface ChartRow {
 function buildChartData(forecast: ForecastPoint[], locale: Locale, showTepco: boolean, actual?: ActualPoint[]): ChartRow[] {
   return forecast.map(f => {
     const h = f.ts.substring(11, 13)
-    const sample = dec20Replay(f.ts)
     const act = actual?.find(a => a.ts.substring(11, 13) === h)
     const p95Lower = Math.min(f.p95LowerMw, f.p95UpperMw, f.forecastMw)
     const p95Upper = Math.max(f.p95LowerMw, f.p95UpperMw, f.forecastMw)
@@ -56,8 +52,6 @@ function buildChartData(forecast: ForecastPoint[], locale: Locale, showTepco: bo
     return {
       hour: `${h}:00`,
       forecast: powerDisplayValue(f.forecastMw, locale),
-      replay: sample ? powerDisplayValue(sample.mw, locale) : null,
-      restored: sample?.restored ?? false,
       actual: isObservedActual && act?.actualMw != null ? powerDisplayValue(act.actualMw, locale) : null,
       tepcoForecast: act?.tepcoForecastMw != null ? powerDisplayValue(act.tepcoForecastMw, locale) : null,
       supply: act?.supplyMw != null ? powerDisplayValue(act.supplyMw, locale) : null,
@@ -73,12 +67,10 @@ function yDomain(
   rows: ChartRow[],
   hasActual: boolean,
   showBands: boolean,
-  showReplay: boolean,
   step: number,
 ): [number, number] {
   const vals: number[] = rows.flatMap(r => [
     r.forecast,
-    ...(showReplay && r.replay != null ? [r.replay] : []),
     ...(showBands ? [r.p95Base, r.p95Base + r.p95Fill] : []),
     ...(hasActual && r.actual != null ? [r.actual] : []),
     ...(r.tepcoForecast != null ? [r.tepcoForecast] : []),
@@ -121,8 +113,6 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
   label?: string
   labels: {
     modelForecast: string
-    replayC: string
-    replayRestored: string
     actual: string
     tepcoForecast: string
     forecastRange: string
@@ -148,12 +138,6 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
       )}
       {row.forecast != null && (
         <div style={{ color: '#2563eb' }}>{labels.modelForecast}: {fmt(row.forecast)}</div>
-      )}
-      {point?.replay != null && (row.replaySolid != null || row.replayBridge != null) && (
-        <div className="replay-value">
-          {labels.replayC}: {fmt(point.replay)}
-          {point.restored && <div>{labels.replayRestored} (17:00, 18:00)</div>}
-        </div>
       )}
       {row.tepcoForecast != null && (
         <div style={{ color: '#7c3aed' }}>{labels.tepcoForecast}: {fmt(row.tepcoForecast)}</div>
@@ -182,28 +166,16 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
 export function ForecastChart({ forecast, actual, showBands = true }: Props) {
   const { t, locale } = useT()
   const [showTepco, setShowTepco] = useState(false)
-  const [showReplay, setShowReplay] = useState(true)
-  const [touchActive, setTouchActive] = useState(false)
   if (forecast.length === 0) return null
 
-  const rows = buildChartData(forecast, locale, showTepco, actual)
-  const hasReplay = rows.some(r => r.replay != null)
-  const touch = hasReplay && window.matchMedia('(pointer: coarse)').matches
-  // Include the two boundary points in the dashed path, but not in the restored labels.
-  const data = hasReplay && showReplay ? rows.map((r, i) => ({
-    ...r,
-    replaySolid: r.restored ? null : r.replay,
-    replayBridge: r.restored || rows[i - 1]?.restored || rows[i + 1]?.restored ? r.replay : null,
-  })) : rows
+  const data = buildChartData(forecast, locale, showTepco, actual)
   const hasActual = data.some(r => r.actual != null)
   const hasTepcoFc = data.some(r => r.tepcoForecast != null)
-  const domain = yDomain(data, hasActual, showBands, showReplay, powerAxisStep(locale))
+  const domain = yDomain(data, hasActual, showBands, powerAxisStep(locale))
   const fmtAxis = (v: number) => formatPowerDisplayValue(v, locale)
   const labels = metricLabels(locale)
   const tooltipLabels = {
     modelForecast: t.modelForecast,
-    replayC: t.replayC,
-    replayRestored: t.replayRestored,
     actual: t.actual,
     tepcoForecast: t.tepcoForecast,
     forecastRange: t.forecastRange,
@@ -244,24 +216,9 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
             <span>{t.tepcoForecast}</span>
           </button>
         )}
-        {hasReplay && (
-          <button type="button" className="legend-toggle replay-toggle"
-            onClick={() => setShowReplay(v => !v)} aria-pressed={showReplay}>
-            <span className="legend-dot" />
-            <span>{t.replayC}</span>
-          </button>
-        )}
       </div>
 
-      <div
-        className="chart-frame"
-        tabIndex={touch ? -1 : undefined}
-        onClickCapture={touch ? e => {
-          e.currentTarget.focus({ preventScroll: true })
-          setTouchActive(true)
-        } : undefined}
-        onBlur={touch ? () => setTouchActive(false) : undefined}
-      >
+      <div className="chart-frame">
         <div className="chart-unit-label">{powerUnit(locale)}</div>
         <ResponsiveContainer width="100%" height={300}>
           <ComposedChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
@@ -269,18 +226,13 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
             <XAxis dataKey="hour" tick={{ fontSize: 11 }} interval={5} />
             <YAxis
               yAxisId="power"
-              allowDataOverflow={hasReplay}
               tickFormatter={fmtAxis}
               tick={{ fontSize: 11 }}
               tickMargin={4}
               domain={domain}
               width={40}
             />
-            <Tooltip
-              trigger={touch ? 'click' : 'hover'}
-              active={touch && !touchActive ? false : undefined}
-              content={<CustomTooltip labels={tooltipLabels} locale={locale} />}
-            />
+            <Tooltip content={<CustomTooltip labels={tooltipLabels} locale={locale} />} />
 
             {showBands && (
               <>
@@ -298,23 +250,9 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
             {hasActual && (
               <Line yAxisId="power" type="monotone" dataKey="actual" stroke="#ea580c" strokeWidth={2} dot={false} legendType="none" isAnimationActive={false} connectNulls={false} />
             )}
-            {hasReplay && showReplay && (
-              <>
-                <Line yAxisId="power" type="linear" dataKey="replaySolid" stroke="#087967" strokeWidth={2}
-                  dot={false} legendType="none" isAnimationActive={false} connectNulls={false} />
-                <Line yAxisId="power" type="linear" dataKey="replayBridge" stroke="#087967" strokeWidth={2}
-                  strokeDasharray="5 4" dot={{ r: 2.5, fill: '#fff' }} legendType="none" isAnimationActive={false} connectNulls={false} />
-              </>
-            )}
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      {hasReplay && showReplay && (
-        <div className="replay-caption">
-          <p>{t.replayScope}</p>
-          <p>{t.replayGap}</p>
-        </div>
-      )}
     </div>
   )
 }
