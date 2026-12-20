@@ -4,8 +4,44 @@
   "availability": "ok",
   "summary": {
     "critical": 0,
-    "warning": 0,
+    "warning": 2,
     "info": 0
   },
-  "events": []
+  "events": [
+    {
+      "id": "2026-12-21T02:00:00+09:00_spike",
+      "type": "spike",
+      "severity": "warning",
+      "startAt": "2026-12-21T02:00:00+09:00",
+      "endAt": "2026-12-21T03:00:00+09:00",
+      "metric": "actual_mw",
+      "actualMw": 29940.0,
+      "expectedMw": 27711.6,
+      "interval": {
+        "p95Lower": 26822.9,
+        "p95Upper": 28600.3,
+        "p99Lower": 25934.2,
+        "p99Upper": 29489.0
+      },
+      "reason": "Actual 29940 MW exceeded p99 upper 29489 MW by 451 MW (1.51%)",
+      "tags": [
+        "interval"
+      ]
+    },
+    {
+      "id": "2026-12-21T00:00:00+09:00_drift",
+      "type": "drift",
+      "severity": "warning",
+      "startAt": "2026-12-21T00:00:00+09:00",
+      "endAt": "2026-12-21T02:00:00+09:00",
+      "metric": "residual_mw",
+      "residualAvgMw": 2302.2,
+      "method": "ewma",
+      "thresholdMw": 800.0,
+      "reason": "EWMA residual above ±800 MW for 3 consecutive hours",
+      "tags": [
+        "residual"
+      ]
+    }
+  ]
 }
