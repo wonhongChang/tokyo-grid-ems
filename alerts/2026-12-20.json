@@ -3,11 +3,31 @@
   "timezone": "Asia/Tokyo",
   "availability": "ok",
   "summary": {
-    "critical": 0,
+    "critical": 1,
     "warning": 2,
     "info": 0
   },
   "events": [
+    {
+      "id": "2026-12-20T20:00:00+09:00_spike",
+      "type": "spike",
+      "severity": "critical",
+      "startAt": "2026-12-20T20:00:00+09:00",
+      "endAt": "2026-12-20T21:00:00+09:00",
+      "metric": "actual_mw",
+      "actualMw": 40550.0,
+      "expectedMw": 35631.7,
+      "interval": {
+        "p95Lower": 33930.7,
+        "p95Upper": 37332.7,
+        "p99Lower": 32229.7,
+        "p99Upper": 39033.7
+      },
+      "reason": "Actual 40550 MW exceeded p99 upper 39034 MW by 1516 MW (3.74%)",
+      "tags": [
+        "interval"
+      ]
+    },
     {
       "id": "2026-12-20T00:00:00+09:00_drift",
       "type": "drift",
@@ -28,12 +48,12 @@
       "type": "drift",
       "severity": "warning",
       "startAt": "2026-12-20T10:00:00+09:00",
-      "endAt": "2026-12-20T16:00:00+09:00",
+      "endAt": "2026-12-20T20:00:00+09:00",
       "metric": "residual_mw",
-      "residualAvgMw": 2326.2,
+      "residualAvgMw": 3060.6,
       "method": "ewma",
       "thresholdMw": 800.0,
-      "reason": "EWMA residual above ±800 MW for 7 consecutive hours",
+      "reason": "EWMA residual above ±800 MW for 11 consecutive hours",
       "tags": [
         "residual"
       ]
