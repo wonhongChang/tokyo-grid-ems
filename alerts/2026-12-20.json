@@ -4,10 +4,25 @@
   "availability": "ok",
   "summary": {
     "critical": 1,
-    "warning": 2,
+    "warning": 3,
     "info": 0
   },
   "events": [
+    {
+      "id": "2026-12-20T12:00:00+09:00_reserve_risk",
+      "type": "reserve_risk",
+      "severity": "warning",
+      "startAt": "2026-12-20T12:00:00+09:00",
+      "endAt": "2026-12-20T13:00:00+09:00",
+      "metric": "usage_pct",
+      "usagePct": 92.0,
+      "thresholdPct": 92.0,
+      "supplyMw": 39900.0,
+      "reason": "Usage 92.0% exceeded warning threshold 92.0%",
+      "tags": [
+        "kpi"
+      ]
+    },
     {
       "id": "2026-12-20T20:00:00+09:00_spike",
       "type": "spike",
@@ -15,7 +30,7 @@
       "startAt": "2026-12-20T20:00:00+09:00",
       "endAt": "2026-12-20T21:00:00+09:00",
       "metric": "actual_mw",
-      "actualMw": 40550.0,
+      "actualMw": 40530.0,
       "expectedMw": 35631.7,
       "interval": {
         "p95Lower": 33930.7,
@@ -23,7 +38,7 @@
         "p99Lower": 32229.7,
         "p99Upper": 39033.7
       },
-      "reason": "Actual 40550 MW exceeded p99 upper 39034 MW by 1516 MW (3.74%)",
+      "reason": "Actual 40530 MW exceeded p99 upper 39034 MW by 1496 MW (3.69%)",
       "tags": [
         "interval"
       ]
@@ -35,7 +50,7 @@
       "startAt": "2026-12-20T00:00:00+09:00",
       "endAt": "2026-12-20T02:00:00+09:00",
       "metric": "residual_mw",
-      "residualAvgMw": 868.5,
+      "residualAvgMw": 821.8,
       "method": "ewma",
       "thresholdMw": 800.0,
       "reason": "EWMA residual above ±800 MW for 3 consecutive hours",
@@ -48,12 +63,12 @@
       "type": "drift",
       "severity": "warning",
       "startAt": "2026-12-20T10:00:00+09:00",
-      "endAt": "2026-12-20T22:00:00+09:00",
+      "endAt": "2026-12-20T23:00:00+09:00",
       "metric": "residual_mw",
-      "residualAvgMw": 2492.8,
+      "residualAvgMw": 2263.3,
       "method": "ewma",
       "thresholdMw": 800.0,
-      "reason": "EWMA residual above ±800 MW for 13 consecutive hours",
+      "reason": "EWMA residual above ±800 MW for 14 consecutive hours",
       "tags": [
         "residual"
       ]
