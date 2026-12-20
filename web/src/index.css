@@ -238,6 +238,28 @@ body {
 .legend-toggle:hover { color: var(--text); border-color: #cbd5e1; }
 .legend-toggle[aria-pressed="true"] { color: #6d28d9; border-color: #7c3aed; background: #f5f3ff; }
 .legend-toggle:focus-visible { outline: 2px solid #7c3aed; outline-offset: 2px; }
+.replay-toggle .legend-dot { background: #087967; }
+.replay-value, .replay-toggle[aria-pressed="true"] { color: #066554; }
+.replay-toggle[aria-pressed="true"] { border-color: #087967; background: #effaf6; }
+.replay-toggle:focus-visible { outline-color: #087967; }
+.replay-caption {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.replay-caption p + p { margin-top: 4px; }
+.replay-caption p + p::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  margin-right: 6px;
+  border-top: 2px dashed #087967;
+}
 .chart-tooltip {
   background: #fff;
   border: 1px solid var(--border);

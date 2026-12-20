@@ -31,6 +31,10 @@ interface Translations {
   noEvents: string
   forecast: string
   modelForecast: string
+  replayC: string
+  replayRestored: string
+  replayScope: string
+  replayGap: string
   actual: string
   forecastRange: string
   tepcoForecast: string
@@ -95,6 +99,10 @@ const KO: Translations = {
   noEvents: '이벤트 없음',
   forecast: '예측',
   modelForecast: '자체 모델',
+  replayC: '모델 C · 사후 재계산',
+  replayRestored: '입력 복원',
+  replayScope: '모델 C는 04~22시를 사후에 재계산한 비교선입니다. 실제 발행 예측과 공식 평가에는 포함되지 않습니다.',
+  replayGap: '19시 수집에 실패해 20·21시(점선)는 나중에 확보한 17·18시 실측으로 계산했습니다.',
   actual: '실적',
   forecastRange: '자체 모델 95% 구간',
   tepcoForecast: 'TEPCO 예측',
@@ -160,6 +168,10 @@ const EN: Translations = {
   noEvents: 'No events',
   forecast: 'Forecast',
   modelForecast: 'Our model',
+  replayC: 'Model C · retrospective',
+  replayRestored: 'Restored inputs',
+  replayScope: 'Model C is a retrospective comparison for 04:00–22:00. It was not issued or included in official scores.',
+  replayGap: 'The 19:00 update failed. Estimates for 20:00 and 21:00 (dashed) use readings for 17:00 and 18:00 obtained later.',
   actual: 'Actual',
   forecastRange: 'Our model’s 95% interval',
   tepcoForecast: 'TEPCO forecast',
@@ -225,6 +237,10 @@ const JA: Translations = {
   noEvents: 'イベントなし',
   forecast: '予測',
   modelForecast: '当モデル',
+  replayC: 'モデルC（事後検証）',
+  replayRestored: '入力データを補完',
+  replayScope: 'モデルCは4時台から22時台までの需要を事後に試算したものです。当日の公表予測や公式の精度評価には含まれません。',
+  replayGap: '19時台のデータ取得に失敗したため、20時台・21時台（破線）は後から取得した17時台・18時台の実績を使って再計算しました。',
   actual: '実績',
   forecastRange: '当モデルの95%予測区間',
   tepcoForecast: 'TEPCO予測',
