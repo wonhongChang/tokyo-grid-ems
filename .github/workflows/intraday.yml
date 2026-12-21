@@ -211,6 +211,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/pages_release.py ack "$PUBLISHED_DATA_SHA"
+      - name: Audit archived H1 receipts and previous finalized targets
+        if: steps.deploy.outcome == 'success' && vars.TGEMS_H1_LEVEL == '1'
+        continue-on-error: true
+        run: |
+          python -m scripts.hourly_level_monitor web/public || {
+            echo "::warning::H1 audit failed; inspect archived attempts and receipts"
+            exit 1
+          }
 
   recover:
     needs: update-today
