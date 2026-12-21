@@ -16,6 +16,8 @@ NATIVE = "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
 POLICY = "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc"
 BANDS = ("p95LowerMw", "p95UpperMw", "p99LowerMw", "p99UpperMw")
 LEDGER = Path("ops/hourly-next")
+LEVEL_ID = "20081aaf2782ee3adf655a84327f38da892d4e3fabdc04ac27d883be3fbf3300"
+LEVEL_NAME = "SD-Pulse-L/1"
 
 
 def digest(obj):
@@ -93,7 +95,78 @@ def propose(native, actual, snap, cal, model):
                 bands={key:round(point[key]+center-base, 1) for key in BANDS})
 
 
-def seal(out, native, actual, snapshot, calibration, *, clock=lambda: datetime.now(JST), model=None):
+def _temperatures(weather, t):
+    if weather is None:
+        return None
+    start = t.replace(minute=0, second=0, microsecond=0)
+    expected = [start + timedelta(hours=i) for i in (-1, 0, 1, 2)]
+    frame = weather.loc[weather.ts.isin(expected)].sort_values("ts")
+    if frame.ts.tolist() != expected or not all(
+        str(tag).startswith("JMA_FORECAST") for tag in frame.weather_source.iloc[2:]
+    ):
+        return None
+    values = [float(v) for v in frame.temp_c]
+    return values if all(math.isfinite(v) and -50 <= v <= 60 for v in values) else None
+
+
+def select_level(native, actual, snapshot, calibration, legacy, weather):
+    """Never change the baseline proof, bands or native series. Fail back to an already valid H1."""
+    t = moment(snapshot["generatedAt"])
+    meta = dict(latestAt=None, receivedAt=None, delaySeconds=None, sampleCount=0,
+                levelIdentity=LEVEL_ID, levelMw=None)
+
+    def fallback(reason):
+        return dict(meta, model=legacy["model"], identity=IDENTITY, forecastMw=legacy["forecastMw"],
+                    fallback=True, reason=reason)
+
+    pulse = snapshot.get("subhourObservation")
+    if not isinstance(pulse, dict):
+        return fallback("missing")
+    try:
+        last, received = (moment(pulse[key]) for key in ("latestAt", "receivedAt"))
+        n = pulse["sampleCount"]
+        lag = (received-last).total_seconds()
+        meta.update(latestAt=last.isoformat(), receivedAt=received.isoformat(), delaySeconds=round(lag, 3),
+                    sampleCount=n if type(n) is int and 0<=n<=12 else 0)
+        if not (t.replace(minute=0, second=0, microsecond=0) <= last <= received <= t
+                and not (last.minute % 5 or last.second or last.microsecond)
+                and meta["sampleCount"] == 1 + last.minute//5):
+            return fallback("invalid_time")
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return fallback("invalid_time")
+    # The 20-minute sensitivity test floors the cutoff to a five-minute slot.
+    if lag > 1200 or (t-last).total_seconds() >= 1500:
+        return fallback("stale")
+    if (snapshot["runType"] != "intraday" or t.hour not in {3,5,6,7,8,9,10,11,12,13,15,17,19,21}
+            or str(t.date()) < "2026-12-13"):
+        return fallback("unsupported")
+    obs = observed(actual["series"], t)
+    if set(obs) != set(range(t.hour)):
+        return fallback("incomplete")
+    values = [pulse.get("latestMw"), pulse.get("partialMeanMw"), *obs.values()]
+    if not all(type(v) in (int, float) and 1000 <= v <= 100000 for v in values):
+        return fallback("invalid_demand")
+    if n == 1 and values[0] != values[1]:
+        return fallback("invalid_demand")
+    try:
+        temp = _temperatures(weather, t)
+        if temp is None:
+            return fallback("weather")
+        meta["inputSha256"] = digest(dict(pulse=pulse, temp=temp, actual=legacy["actualSha256"]))
+        from python.forecast import hourly_level
+        if hourly_level.IDENTITY != LEVEL_ID or hourly_level.MODEL != LEVEL_NAME:
+            return fallback("model_error")
+        prediction = float(hourly_level.level_prediction(native, actual, snapshot, calibration, temp=temp))
+        if not 1000 <= prediction <= 100000:
+            return fallback("invalid_output")
+        return dict(meta, model=LEVEL_NAME, identity=LEVEL_ID, forecastMw=round(prediction, 1),
+                    levelMw=round(prediction, 1), fallback=False, reason="selected")
+    except Exception:
+        return fallback("model_error")
+
+
+def seal(out, native, actual, snapshot, calibration, *, clock=lambda: datetime.now(JST), model=None,
+         level=False, weather=None):
     t = moment(snapshot["generatedAt"])
     now = clock()
     if not (t <= now < t.replace(minute=0, second=0, microsecond=0)+timedelta(hours=1)):
@@ -103,6 +176,8 @@ def seal(out, native, actual, snapshot, calibration, *, clock=lambda: datetime.n
     result = propose(native, actual, snapshot, calibration, model if model is not None else load_model())
     if result is None:
         return None
+    if level:
+        result["selection"] = select_level(native, actual, snapshot, calibration, result, weather)
     origin = digest(result)
     path = out / LEDGER / str(t.date()) / (t.strftime("%H%M%S-%f")+".json")
     if path.exists():
@@ -139,7 +214,7 @@ def switch(env):
     return (True, "enabled") if raw == "1" else (False, "disabled" if raw == "0" else "invalid")
 
 
-def regular(out, native, snapshot):
+def regular(out, native, snapshot, *, weather=None):
     enabled, source = switch(os.environ)
     if source == "outside_regular" or native["date"] != snapshot["generatedAt"][:10]:
         return
@@ -154,13 +229,27 @@ def regular(out, native, snapshot):
             native = json.loads((out/"forecast"/day).read_bytes())
             actual = json.loads((out/"actual"/day).read_bytes())
             cal = json.loads((out/"reports/internal/operational-calibration"/day).read_bytes())
-            path = seal(out, native, actual, snapshot, cal)
+            path = seal(out, native, actual, snapshot, cal,
+                        level=os.environ.get("TGEMS_H1_LEVEL") == "1", weather=weather)
             if path:
-                issue = json.loads(path.read_bytes())["sha256"]
+                payload = json.loads(path.read_bytes())
+                issue = payload["sha256"]
+                choice = payload["record"].get("selection")
+                if choice:
+                    print(f"[H1] selected={choice['model']} reason={choice['reason']} "
+                          f"lag_seconds={choice['delaySeconds']} samples={choice['sampleCount']}")
                 state = "recorded"
     finally:
         path = out/"ops"/"hourly-next-status.json"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(dict(schema=1, identity=IDENTITY, runAt=at.isoformat(),
-            targetStart=target.isoformat(), switch=source, state=state, issueId=issue)), encoding="utf8")
+        entry = dict(schema=1, identity=IDENTITY, runAt=at.isoformat(), targetStart=target.isoformat(),
+                     switch=source, state=state, issueId=issue)
+        path.write_text(json.dumps(entry), encoding="utf8")
+        # Preserve missing H1 as an opportunity, not a zero-error prediction.
+        if enabled and os.environ.get("TGEMS_H1_LEVEL") == "1" and 1 <= at.hour <= 22:
+            audit = out / LEDGER / str(at.date()) / at.strftime("attempt-%H%M%S-%f.json")
+            audit.parent.mkdir(parents=True, exist_ok=True)
+            if not audit.exists():
+                with audit.open("x", encoding="utf8") as stream:
+                    json.dump(dict(entry, levelIdentity=LEVEL_ID), stream)
         print(f"[H1] switch={source} state={state} run={at.isoformat()} issue={issue or '-'}")

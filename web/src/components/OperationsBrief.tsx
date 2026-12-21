@@ -1,6 +1,7 @@
 import { createElement, type MouseEvent, type ReactNode } from 'react'
 import type { AIDailyReport } from '../types'
-import type { Locale } from '../i18n'
+import { TRANSLATIONS, type Locale } from '../i18n'
+import { HourlyScores } from './NextHour'
 import { byId, chartSlots, children, isTag, revisionOnlyCount, verifiedAdvice, type BriefNode as Node, type Slot, type Tag } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
 import { BriefDayChart, fmt, hourText } from './BriefDayChart'
@@ -139,7 +140,9 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
     {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
     <BandFigure rows={periods} locale={locale}/>
     {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
-    {h1 && <section className="brief-reading"><h2>SD-H1-P50</h2><p>{w.h1} (n={score.sampleTargets}): MAE · SD-H1-P50 {fmt(score.h1MaeMw,locale)} MW / Champion {fmt(score.championMaeMw,locale)} MW</p></section>}
+    {h1 && <section className="brief-reading"><h2>{TRANSLATIONS[locale].hourly.title}</h2>
+      <p>{w.h1} (n={score.sampleTargets})</p>
+      <p>MAE · <HourlyScores score={score} locale={locale}/></p></section>}
     <section className="brief-actions" id="ops-v8-next"><h2>{w.follow}</h2><p>{!maeOK ? w.checkPairs : revisions!==null ? w.noPriority : check.map(element)}</p>
       {revisions!==null && <details className="brief-revision-note"><summary>{w.issueHistory}</summary><p>{w.revisionNote(revisions)}</p></details>}
       {research && <div className="brief-research"><h3>{w.research}</h3>{element(research,0)}</div>}</section>

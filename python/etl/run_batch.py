@@ -2813,6 +2813,7 @@ def _write_forecast_snapshot(
     build_metadata: dict | None = None,
     *,
     subhour: dict | None = None,
+    h1_weather: pd.DataFrame | None = None,
 ) -> Path | None:
     snapshot_config = _forecast_snapshot_config(config)
     if not snapshot_config["enabled"] or not forecasts:
@@ -2918,15 +2919,14 @@ def _write_forecast_snapshot(
         snapshot_path = snapshot_dir / f"{base_name}-{suffix}.json"
         suffix += 1
 
-    # The research observation belongs only to this D0 file, not to H1 or the origin.
+    # Attach only to the regular D0 issue, never to the day-ahead origin.
     if subhour is not None and target_date == current_date and run_type == "intraday":
-        write_json(snapshot_path, {**snapshot, "subhourObservation": subhour})
-    else:
-        write_json(snapshot_path, snapshot)
+        snapshot = {**snapshot, "subhourObservation": subhour}
+    write_json(snapshot_path, snapshot)
     if target_date == current_date and os.environ.get("TGEMS_H1_REGULAR") == "1":
         try:
             from python.forecast.hourly_next import regular
-            regular(out_dir, forecast_json, snapshot)
+            regular(out_dir, forecast_json, snapshot, weather=h1_weather)
         except Exception as exc:
             print(f"[WARN] Optional next-hour issue skipped: {type(exc).__name__}", file=sys.stderr)
     _prune_forecast_snapshots(
@@ -4007,6 +4007,7 @@ def _run_status_only(
         today_build.stages,
         today_build.metadata,
         subhour=subhour,
+        h1_weather=extended_with_actuals,
     )
     _write_forecast_snapshot(
         out_dir,

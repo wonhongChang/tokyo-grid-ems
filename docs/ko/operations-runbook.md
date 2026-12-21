@@ -4,12 +4,14 @@
 
 이 문서는 TokyoGridEMS를 정상 운영하고 장애에서 복구하기 위한 표준 절차를 정의한다. 모델 구조와 피처 상세는 [모델 운영 명세](model-operations-spec.md)를 참고한다.
 
-## SD-H1-P50
+## 다음 한 시간 예측(H1): SD-Pulse-L/1과 SD-H1-P50
 
 Windows writer는 계산 전 실제 복원한 data 커밋을 고정하고, 그 커밋의 자식만 Git lease로 발행한다. 다른 writer가 먼저 발행하면 중단하고 다시 복원한 뒤 계산한다. 오래된 폴더를 새 tip에 밀어 넣지 않는다. 배포만 실패했으면 Deploy Only를 사용한다. [배포·복구 절차](../operations/public-freshness-and-pages.md) 참고.
 
 
-발행을 중단하려면 Actions 저장소 변수 `TGEMS_H1_ISSUE=0`을 설정하고 Windows 운영 체크아웃에 `data/raw/.hourly-next.disabled` 파일을 만든다. 둘 다 해제하면 재개한다. 기존 기록은 삭제하지 않는다. 로컬 실행기 자체를 복구할 때는 이전 작업의 실행 동작만 복원하고 예약 시각은 유지한다. 화면은 ETL 재실행 없이 Deploy Only로 배포한다.
+**L만 중단:** Actions 저장소 변수를 `TGEMS_H1_LEVEL=0`으로 설정하고 Windows 운영 체크아웃에 `data/raw/.hourly-level.disabled` 파일을 만든다. 다음 적격 발행에서 `selection` 없이 SD-H1-P50이 발행되는지 확인한다. 재개할 때는 `TGEMS_H1_LEVEL=1`로 설정하고 해당 파일을 삭제한다. 작업 성공 여부만 보지 말고 새 발행 기록의 `selection.model`, `fallback`, `reason`, `delaySeconds`로 L 적용과 자동 대체를 구분한다.
+
+**H1 전체 중단.** 발행을 중단하려면 Actions 저장소 변수 `TGEMS_H1_ISSUE=0`을 설정하고 Windows 운영 체크아웃에 `data/raw/.hourly-next.disabled` 파일을 만든다. 둘 다 해제하면 재개한다. 기존 기록은 삭제하지 않는다. 로컬 실행기 자체를 복구할 때는 이전 작업의 실행 동작만 복원하고 예약 시각은 유지한다. 화면은 ETL 재실행 없이 Deploy Only로 배포한다.
 
 ## 1. 운영 원칙
 

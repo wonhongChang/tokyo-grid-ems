@@ -8,12 +8,16 @@ Architecture boundaries: [Production model design](lgbm-design.md) · [Read-only
 
 ---
 
-## Limited next-hour forecast (SD-H1-P50)
+## Next-hour forecast (H1): SD-Pulse-L/1 and SD-H1-P50
 
 Only a regular writer defaults on: missing or empty `TGEMS_H1_ISSUE` enables issuance; `0` disables it, and an invalid value fails closed. Waiting, disabled, missed and verified issuance are separate from the health of Pages. With no current run receipt the state is unknown. A late record is not scored or backfilled.
 
 
+With `TGEMS_H1_LEVEL=1`, eligible H1 runs first compute SD-H1-P50. SD-Pulse-L/1 can serve only on regular `intraday` runs at 03, 05–13, 15, 17, 19 or 21 JST. It needs all completed hourly observations since midnight, valid weather (JMA forecasts for the next two hours), and at least one contiguous five-minute reading from the start of this hour in the existing TEPCO response. Receipt must precede or coincide with forecast generation. The latest reading must be ≤20 min old at receipt and <25 min old at generation. Missing or invalid inputs, unsupported hours and model failures leave the original H1 in service. H2 is unchanged.
+
 Only regular same-day runs can issue the next whole JST hour, before it starts and with the preceding completed hour observed. D-1, preview, Champion state and interval learning are unchanged. The stored Champion value belongs to the **same issue**. Operational MAE uses the last confirmed pre-start issue per target and the same observed actual; provisional values may revise. No matched actual means no score.
+
+`hourlyNext.rows[].selection` identifies the served model and value, fallback reason, receipt time and sample count. The outer `forecastMw` always holds SD-H1-P50 and is the served value when `selection` is absent. The Ops Report compares the service including fallbacks with the original H1 and Champion; the L-only comparison uses the same subset for both L and the original H1.
 
 For issue hour m = 01–22 JST, minute ≥ 10, target m+1 is eligible only if hour m−1 has an observed mean. A late or unproven issue stays out of the matched sample; it does not replace an earlier issue.
 

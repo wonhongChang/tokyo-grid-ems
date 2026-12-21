@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 JST = ZoneInfo("Asia/Tokyo")
 DIR = "ops/hourly-next"
 ID = "753f7a732df26f42bb7a4f8c20370ccc8bcbc97628967a93015c229ab5ebd4d7"
+LEVEL = "20081aaf2782ee3adf655a84327f38da892d4e3fabdc04ac27d883be3fbf3300"
 
 
 def _hash(x):
@@ -23,6 +24,32 @@ def _time(txt):
     return dt.astimezone(JST)
 
 
+def selected(r):
+    """The sealed H1 remains the comparator. Never substitute a later projection."""
+    if "selection" not in r:
+        return r["forecastMw"]
+    s = r["selection"]
+    if (not isinstance(s, dict) or s.get("levelIdentity") != LEVEL or
+            _hash({k:v for k,v in r.items() if k not in ("issuedAt","origin")}) != r.get("origin")):
+        raise ValueError("invalid selection origin")
+    if s["fallback"] is True:
+        if (s["model"], s["identity"], s["forecastMw"], s["levelMw"]) != (
+                "SD-H1-P50", ID, r["forecastMw"], None) or s["reason"] == "selected":
+            raise ValueError("invalid fallback")
+    else:
+        t = _time(r["nativeGeneratedAt"])
+        last, received = _time(s["latestAt"]), _time(s["receivedAt"])
+        seconds = (received-last).total_seconds()
+        if not (s["fallback"] is False and s["reason"]=="selected" and s["identity"]==LEVEL
+                and s["model"]=="SD-Pulse-L/1" and 1000<=s["levelMw"]==s["forecastMw"]<=100000
+                and t.replace(minute=0,second=0,microsecond=0)<=last<=received<=t
+                and seconds<=1200 and (t-last).total_seconds()<1500 and round(seconds,3)==s["delaySeconds"]
+                and not (last.minute%5 or last.second or last.microsecond)
+                and s["sampleCount"]==1+last.minute//5 and re.fullmatch("[a-f0-9]{64}",s["inputSha256"])):
+            raise ValueError("invalid level selection")
+    return s["forecastMw"]
+
+
 def records(root, day):
     for p in sorted((root/DIR/day).glob("[0-9]*.json")):
         doc = json.loads(p.read_bytes())
@@ -30,6 +57,7 @@ def records(root, day):
         if (_hash(r) != key or r["identity"] != ID or r["targetStart"][:10] != day
                 or not _time(r["nativeGeneratedAt"]) <= _time(r["issuedAt"]) < _time(r["targetStart"])):
             raise ValueError("invalid hourly issue")
+        selected(r)
         yield key, r
 
 
@@ -72,9 +100,18 @@ def finalized_comparison(root, day, actual):
             matched[target] = (key, row)
     if not matched:
         return None
-    return {"sampleTargets": len(matched), "issueIds": [matched[t][0] for t in sorted(matched)],
+    answer = {"sampleTargets": len(matched), "issueIds": [matched[t][0] for t in sorted(matched)],
             **{out: round(sum(abs(r[field]-observed[t]) for t, (_, r) in matched.items())/len(matched), 1)
                for out, field in (("h1MaeMw","forecastMw"), ("championMaeMw","championMw"))}}
+    choices = {t:r["selection"] for t,(_,r) in matched.items() if "selection" in r}
+    if choices:
+        used = [t for t,s in choices.items() if not s["fallback"]]
+        answer.update(servedMaeMw=round(sum(abs(selected(r)-observed[t]) for t,(_,r) in matched.items())/len(matched),1),
+                      levelTargets=len(used), fallbackTargets=len(choices)-len(used))
+        if used:
+            answer.update(levelMaeMw=round(sum(abs(choices[t]["levelMw"]-observed[t]) for t in used)/len(used),1),
+                          matchedLegacyMaeMw=round(sum(abs(matched[t][1]["forecastMw"]-observed[t]) for t in used)/len(used),1))
+    return answer
 
 
 def lookup(live):
@@ -148,7 +185,8 @@ def project(root, data, live=None, *, clock=lambda: datetime.now(JST)):
             y = actuals.get(r["targetStart"]) if confirmed else None
             rows.append(dict(id=key,issuedAt=r["issuedAt"],targetStart=r["targetStart"],targetEnd=r["targetEnd"],
                 confirmedAt=proof["dataSeenAt"] if confirmed else None,forecastMw=r["forecastMw"],championMw=r["championMw"],
-                actualMw=y,finalized=day in final))
+                actualMw=y,finalized=day in final,
+                **({"selection":r["selection"]} if "selection" in r else {})))
     health = None
     marker = root/"ops/hourly-next-status.json"
     index = root/"forecast_snapshots"/today/"index.json"
@@ -163,6 +201,8 @@ def project(root, data, live=None, *, clock=lambda: datetime.now(JST)):
             if state in {"waiting","disabled","missed","issued"}:
                 health = dict(state=state,runAt=latest,targetStart=entry["targetStart"],switch=entry["switch"])
     status["hourlyNext"]=dict(model="SD-H1-P50",rows=rows,health=health)
+    if any("selection" in row for row in rows):
+        status["hourlyNext"]["selectionModel"]="SD-Pulse-L/1"
     for section in ("today", "tomorrow"):
         summary = status.get(section)
         if not summary:

@@ -1756,7 +1756,7 @@ def test_subhour_only_in_same_day_intraday_file(tmp_path, monkeypatch):
 
     seen = []
     monkeypatch.setenv("TGEMS_H1_REGULAR", "1")
-    monkeypatch.setattr(hourly_next, "regular", lambda out, forecast, snap: seen.append(snap))
+    monkeypatch.setattr(hourly_next, "regular", lambda out, forecast, snap, **kw: seen.append(snap))
     observation = dict(receivedAt="2024-01-02T07:14:32+09:00", latestAt="2024-01-02T07:05:00+09:00",
                        latestMw=31200, partialMeanMw=31000, sampleCount=2)
     for day, kind, expected in [(2, "intraday", True), (2, "etl", False), (3, "intraday", False)]:
@@ -1768,7 +1768,7 @@ def test_subhour_only_in_same_day_intraday_file(tmp_path, monkeypatch):
         )
         snap = json.loads(path.read_bytes())
         assert snap.get("subhourObservation") == (observation if expected else None)
-    assert len(seen) == 2 and all("subhourObservation" not in s for s in seen)
+    assert [s.get("subhourObservation") for s in seen] == [observation, None]
     assert all(b"subhourObservation" not in f.read_bytes()
                for f in (tmp_path / "forecast_origins").rglob("*.json"))
 

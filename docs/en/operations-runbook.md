@@ -4,12 +4,14 @@
 
 This runbook defines the standard procedures for operating TokyoGridEMS and recovering from failures. See the [Model Operations Specification](model-operations-spec.md) for model internals and feature details.
 
-## SD-H1-P50
+## Next-hour forecast (H1): SD-Pulse-L/1 and SD-H1-P50
 
 The Windows publisher pins the exact data commit before computing; it only pushes a child of that commit using a Git lease. On a concurrent update, stop and restore before recomputing; never push the stale directory over the new tip. Use Deploy Only for a delivery-only failure. See [delivery and recovery](../operations/public-freshness-and-pages.md).
 
 
-To stop new issues without stopping Champion, set the Actions repository variable `TGEMS_H1_ISSUE=0` and create `data/raw/.hourly-next.disabled` in the Windows operations checkout. Remove both overrides to resume. Preserve the immutable ledger. If the local release wrapper must be rolled back, restore the preceding task action, not an earlier task schedule. Deploy Only refreshes the dashboard without rerunning ETL.
+**Revert only L:** set the Actions repository variable `TGEMS_H1_LEVEL=0` and create `data/raw/.hourly-level.disabled` in the Windows operations checkout. The next eligible run should issue SD-H1-P50 without `selection`. To restore conditional use, set `TGEMS_H1_LEVEL=1` and remove that file. Check the new issue, not just the job status: `selection.model`, `fallback`, `reason` and `delaySeconds` distinguish an L prediction from automatic fallback.
+
+**Stop all new H1 issues.** To stop new issues without stopping Champion, set the Actions repository variable `TGEMS_H1_ISSUE=0` and create `data/raw/.hourly-next.disabled` in the Windows operations checkout. Remove both overrides to resume. Preserve the immutable ledger. If the local release wrapper must be rolled back, restore the preceding task action, not an earlier task schedule. Deploy Only refreshes the dashboard without rerunning ETL.
 
 ## 1. Operating Principles
 

@@ -4,6 +4,8 @@ export type Locale = 'ko' | 'en' | 'ja'
 
 interface Translations {
   hourly: { title: string; empty: string; issued: string; confirmed: string; unverified: string; history: string;
+    served: string; baseline: string; pulseOnly: string; fallbackCount: string; pulse: string;
+    fallback: Record<'missing' | 'stale' | 'ineligible' | 'error', string>;
     states: Record<"waiting" | "disabled" | "missed" | "issued", string>;
     actual: string; provisional: string; final: string; error: string; comparison: string; noActive: string }
   appSubtitle: string
@@ -67,6 +69,9 @@ interface Translations {
 
 const KO: Translations = {
   hourly: { title: '다음 한 시간 예측', empty: '이 날짜의 H1 발행 기록 및 실행 상태를 확인할 수 없습니다.', issued: '발행',
+    served: '실제 발행', baseline: '기존 모델', pulseOnly: '5분 수요 반영 시간만', fallbackCount: '기존 모델로 대체', pulse: '5분 수요 반영',
+    fallback: { missing: '5분 수요 미수신으로 기존 모델 사용', stale: '5분 수요 지연으로 기존 모델 사용',
+      ineligible: '입력 조건을 충족하지 않아 기존 모델 사용', error: '예측 계산 문제로 기존 모델 사용' },
     states: { waiting: '최근 실행: 발행 조건 대기', disabled: '최근 실행: H1 비활성', missed: '최근 실행: 시작 전 발행 미확인 · 채점 제외', issued: '시작 전 발행 확인 · 대상 시간 시작됨' },
     confirmed: '공개 데이터 확인', unverified: '시작 전 공개 미확인 · 채점 제외', history: '발행 이력', actual: '실측',
     provisional: '잠정', final: '확정', error: '절대오차', comparison: '대상별 마지막 적격 발행 MAE', noActive: '현재 적용할 사전 예측이 없습니다.' },
@@ -132,6 +137,9 @@ const KO: Translations = {
 
 const EN: Translations = {
   hourly: { title: 'Next-hour forecast', empty: 'No verified H1 issue or run status for this date.', issued: 'Issued',
+    served: 'As issued', baseline: 'Reference', pulseOnly: 'Hours using 5-minute data', fallbackCount: 'Fallback to original model', pulse: 'Uses 5-minute demand',
+    fallback: { missing: 'Original model used: no 5-minute data', stale: 'Original model used: delayed 5-minute data',
+      ineligible: 'Original model used: input requirements not met', error: 'Original model used: forecast calculation failed' },
     states: { waiting: 'Last run: waiting for eligible inputs or issue window', disabled: 'Last run: H1 disabled', missed: 'Last run: pre-start issue unconfirmed; not scored', issued: 'Pre-start issue confirmed; target already started' },
     confirmed: 'Public data confirmed', unverified: 'Pre-start publication unverified · not scored', history: 'Issue history', actual: 'Actual',
     provisional: 'provisional', final: 'final', error: 'Absolute error', comparison: 'MAE at last eligible issue per target', noActive: 'No active pre-start estimate.' },
@@ -197,6 +205,9 @@ const EN: Translations = {
 
 const JA: Translations = {
   hourly: { title: '次の1時間の需要予測', empty: 'この日のH1発行記録・実行状態は確認できません。', issued: '発行',
+    served: '公表値', baseline: '従来モデル', pulseOnly: '5分値の採用時のみ', fallbackCount: '従来モデルへの切り替え', pulse: '5分ごとの需要実績を反映',
+    fallback: { missing: '5分値を取得できなかったため、従来モデルを使用', stale: '5分値の取得が遅れたため、従来モデルを使用',
+      ineligible: '入力条件を満たさないため、従来モデルを使用', error: '予測の計算に失敗したため、従来モデルを使用' },
     states: { waiting: '直近の実行：発行条件待ち', disabled: '直近の実行：H1無効', missed: '直近の実行：開始前の発行未確認・採点対象外', issued: '開始前の発行を確認済み・対象時間は開始済み' },
     confirmed: '公開データ確認', unverified: '開始前の公開未確認・集計対象外', history: '発行履歴', actual: '実績',
     provisional: '速報', final: '確定', error: '絶対誤差', comparison: '対象時間ごとの最終有効予測のMAE', noActive: '現在有効な事前予測はありません。' },

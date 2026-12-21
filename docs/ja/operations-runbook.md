@@ -4,12 +4,14 @@
 
 本書はTokyoGridEMSを安定運用し、障害から復旧するための標準手順を定義します。モデル内部と特徴量の詳細は[モデル運用仕様](model-operations-spec.md)を参照してください。
 
-## SD-H1-P50
+## 次の1時間の需要予測（H1）：SD-Pulse-L/1 と SD-H1-P50
 
 Windowsの発行処理は復元に使ったdataコミットを計算前に固定し、その子コミットのみをGit leaseで発行する。競合時は停止して最新の入力を復元し直す。古い生成物を新しいtipに重ねない。配信のみ失敗した場合はDeploy Onlyを使う。[配信・復旧手順](../operations/public-freshness-and-pages.md)を参照。
 
 
-新規発行を止めるには、Actions のリポジトリ変数を `TGEMS_H1_ISSUE=0` に設定し、Windows の運用チェックアウトに `data/raw/.hourly-next.disabled` を作成する。両方を解除すると再開する。既発行の記録は削除しない。ローカル実行環境の切り戻しは予約時刻を変えずに直前のタスク操作のみ復元する。画面は ETL を再実行せず Deploy Only で更新できる。
+**L のみを停止する場合：** Actions のリポジトリ変数を `TGEMS_H1_LEVEL=0` に設定し、Windows の運用チェックアウトに `data/raw/.hourly-level.disabled` を作成する。次の対象発行で `selection` のない SD-H1-P50 に戻ることを確認する。再開時は `TGEMS_H1_LEVEL=1` とし、同ファイルを削除する。ジョブの成否だけでなく、新しい発行記録の `selection.model`、`fallback`、`reason`、`delaySeconds` で L の採用と自動切り替えを区別する。
+
+**H1 全体の停止。** 新規発行を止めるには、Actions のリポジトリ変数を `TGEMS_H1_ISSUE=0` に設定し、Windows の運用チェックアウトに `data/raw/.hourly-next.disabled` を作成する。両方を解除すると再開する。既発行の記録は削除しない。ローカル実行環境の切り戻しは予約時刻を変えずに直前のタスク操作のみ復元する。画面は ETL を再実行せず Deploy Only で更新できる。
 
 ## 1. 運用原則
 

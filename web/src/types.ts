@@ -42,6 +42,17 @@ export interface HourlyIssue {
   id: string; issuedAt: string; targetStart: string; targetEnd: string
   confirmedAt: string | null; forecastMw: number; championMw: number
   actualMw: number | null; finalized: boolean
+  selection?: {
+    model: 'SD-Pulse-L/1' | 'SD-H1-P50'; identity: string; forecastMw: number
+    levelMw: number | null; levelIdentity: string; fallback: boolean; reason: string
+    latestAt: string | null; receivedAt: string | null; delaySeconds: number | null; sampleCount: number
+  }
+}
+
+export interface HourlyComparison {
+  sampleTargets: number; h1MaeMw: number; championMaeMw: number; issueIds: string[]
+  servedMaeMw?: number; levelMaeMw?: number; matchedLegacyMaeMw?: number
+  levelTargets?: number; fallbackTargets?: number
 }
 
 export interface ForecastPoint {
@@ -439,7 +450,7 @@ export interface AIDailyReport {
     actualStatus?: 'finalized' | 'provisional' | 'unknown'
     sampleHours?: number | null
     comparisonBasis?: string
-    hourlyComparison?: {sampleTargets: number; h1MaeMw: number; championMaeMw: number; issueIds: string[]}
+    hourlyComparison?: HourlyComparison
     nodes: unknown[]
   }
   schemaVersion: string
