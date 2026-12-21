@@ -94,7 +94,9 @@ ETL コンテナにはプロジェクトのレポート用キーと明示した�
 
 ## 5. モデル候補運用
 
-v14-r2安定化中は`scheduled_challenger_training_enabled: false`により、月曜日ETLが昇格artifactを置き換えないようにします。新候補は明示的builderとfixed-origin復旧経路だけで作成します。`validation_window_days: 28`は直近確定28日のrolling証拠であり、28日ごとのモデル交換ではありません。
+毎週月曜 11:45（日本時間）に `Weekly challenger review` が実行されます。`scheduled_challenger_training_enabled: false` は ETL 内の置換を防ぐ設定です。手動実行も同じ読み取り専用ワークフローを使います。失敗時は現行モデルを維持し、発行履歴、確定実績、SHA、`report.json` の除外理由を確認します。必要なモデルと検証記録は90日以内に保管します。停止する際はこのワークフローだけを無効にします。
+
+同じ実行の `departure.json` は、直近7日分の定時発行を W で再現した結果です。`legacy` は当時の D0、`served` は公表値ではなく W の試算です。全発行、直前の予測、8時を含む対象時間別の修正による損失を確認します。新しい学習結果 `latest` に、4週前の入力で再学習した `evaluated` の成績は引き継げません。
 
 性能低下Championの復旧昇格は[モデル昇格および性能低下Championポリシー](model-promotion-policy.md)に従います。temporal recovery gate、補助window、drift、shadow証拠、明示承認をすべて要求するfail-closed経路です。
 

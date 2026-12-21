@@ -2,15 +2,26 @@
 
 Languages: [한국어](../ko/model-promotion-policy.md) / [日本語](../ja/model-promotion-policy.md)
 
-Status: v14 recovery-promoted in isolated staging; remote deployment and the 72-hour stabilization window start only after operator publication
+Status: v14-r2 remains active for D0 and D-1. Scheduled retraining and production replacement are separate.
 
-Effective reference date: 2026-08-21 JST
+Effective reference date: 2026-12-21 JST
 
 ## Purpose
 
 This policy protects a healthy Champion without allowing an aging or degraded model to remain indefinitely because a better Challenger misses one absolute threshold.
 
-The current implementation compares a Challenger with a seasonal baseline and fixed absolute limits. It compares the Champion only through today/tomorrow prediction drift. A Challenger can therefore be materially more accurate than the Champion and still be rejected while the weaker Champion remains active.
+For a same-version refresh, the legacy ETL checks a seasonal baseline and absolute limits but does not directly score the incumbent weights. The weekly comparison therefore runs separately.
+
+## Scheduled refresh and partial promotion
+
+[Weekly challenger review](../../.github/workflows/weekly-challenger.yml) runs Mondays at 11:45 JST or manually. It reads public data history only. Leave the ETL replacement switch `scheduled_challenger_training_enabled` off. To stop training, disable only this workflow.
+
+- [Training and replay](../../python/eval/weekly_challenger.py): use the last regular Monday commit in [07:00,11:00) and confirmed, complete 24-hour days through Sunday. The `latest` fit is unscored. Only the separate `evaluated` fit rebuilt from the Monday four weeks earlier is scored on the 27 days from the following Tuesday through the Sunday before review. This is retrospective replay, not live shadow publication.
+- Verify the pinned incumbent SHA. Both raw models see the same archived cache. For D0, the last commit in [06:00,09:00) predicts hours 09–23. For D-1, the last commit in [15:00,18:00) the previous day predicts all 24 hours (JST). This Git-time proxy masks all target-day demand and omits live weather corrections and intraday injection. Results are `screen_only`; validate native inputs, serving corrections, publication time and revision utility separately.
+- [Screen](../../python/eval/promotion_routes.py): at least 14 active dates for a same-contract refresh or 21 for structural changes, with paired coverage of at least 90% of planned dates. Evaluate D0, D-1, H1 and H2 separately. Preregister seasonal, hour, working-day, temperature, weather or availability rules and validate on unused data. If an input is missing or late, score the incumbent fallback in the full cohort.
+- Require at least 2% lower expected MAE and lower cumulative absolute error. Allow up to 5% worse RMSE, 10% worse p95 absolute error or segment MAE, and at most +500 MW in maximum error with a 6,500 MW ceiling. Where applicable, 95% interval coverage may drop by at most 3 percentage points and mean width may rise by at most 10%.
+- Flag independent review if the upper 95% date-bootstrap MAE ratio is missing or ≥1, mean drift exceeds 900 MW or peak drift exceeds 2,500 MW. Check whether large changes helped or hurt. A pass only qualifies a build for review, never for automatic replacement. Validate the exact build, serving policy, fallback and rollback separately. Emergency recovery retains the original procedures below.
+- Actions retains models, input SHAs, paired rows and decision reasons (`report.json`) for 90 days. Check artifact and estimator hashes plus data and code versions before reuse. Incumbent cutoff age over 56 days triggers a warning. Training failures, evaluation errors and insufficient samples fail the job. Historical August 2026 recovery criteria and proposed service targets below are not weekly gates.
 
 ## Version Semantics
 
@@ -18,12 +29,12 @@ The current implementation compares a Challenger with a seasonal baseline and fi
 - Retraining the same contract with newer data keeps the same version.
 - v12 is retained as historical lineage but removed from the active candidate pool because v13 supersedes it.
 - v13 is the superseded Challenger reference used to prove that v14 improves more than the degraded v11 baseline alone.
-- v14 is the approved next Champion contract in staging. Retraining the same contract with newer data remains a v14 build unless its feature, target, ensemble, or inference contract changes.
+- v14-r2 is the active daily Champion contract. Weight hashes identify individual builds.
 
 ## Principles
 
 1. Do not casually loosen the absolute-quality limits used for normal promotion.
-2. Compare Champion and Challenger under the same training cutoff, holdout, and input contract.
+2. Match training cutoffs for structural changes. To measure a refresh, deliberately vary the cutoff while keeping evaluation targets and issue inputs fixed.
 3. Use TEPCO only as an external benchmark and diagnostic signal, never as a training, calibration, or promotion target.
 4. Large prediction drift does not itself mean worse accuracy. It should stop automatic promotion and require shadow validation.
 5. Separate normal promotion from degraded-Champion recovery.
@@ -40,7 +51,7 @@ The current implementation compares a Challenger with a seasonal baseline and fi
 
 A replay based only on final observed weather is useful for model-mapping diagnostics, but it does not fully reproduce production input conditions and cannot be the sole promotion evidence.
 
-## Normal Promotion Path
+## Legacy ETL Gates and Proposed Service Targets
 
 Separate raw temporal-replay safety limits from production-quality acceptance. Retain the existing values only as fail-closed temporal safety limits, and add a stricter frozen-origin or shadow operational gate for normal promotion.
 
@@ -214,4 +225,4 @@ A non-scheduled ETL result must not overwrite the detailed result of the latest 
 - Implemented: same-cutoff v11/v13/v14 replay, leakage-safe D0/D-1 fixed-origin replay, exact-artifact holdout, four-report recovery approval, degraded health, drift routing, `lastEvaluation`, and atomic Champion/rollback artifact preservation.
 - Implemented: append-only matched-vintage capture, 120-second legacy same-run import, lead-bucket metrics, and paired date-block bootstrap.
 - Collecting: 28/84-day matched-vintage history. Until complete, `forecast_accuracy.json` remains an operational latest-value reference only.
-- Active: publish the exact promoted artifact and reports to the data branch, then monitor three finalized operating days against the preserved v11 rollback artifact.
+- Weekly reviews are stored separately in Actions and do not overwrite the ETL's `metrics/model_promotion.json`.

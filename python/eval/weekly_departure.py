@@ -1,0 +1,105 @@
+"""Offline W shadow on the last complete JST week; never imported by ETL."""
+import argparse
+from collections import defaultdict
+from contextlib import chdir
+from datetime import datetime, timedelta
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+from python.eval import replay_departure as replay
+from python.eval import weekly_challenger as weekly
+from scripts.hourly_level_monitor import change, paired
+
+
+def prefetch(repo, origins):
+    """Ask the partial clone for the exact issue files in one batch, not entire data trees."""
+    needed={replay._git("rev-parse", f"{replay.TRAINING_TREE}:{replay.CACHE}").decode().strip()}
+    for day,sha in origins:
+        paths=[f"forecast_snapshots/{day}", f"forecast/{day}.json", f"actual/{day}.json",
+               f"reports/internal/operational-calibration/{day}.json", replay.CACHE]
+        names=replay._git("diff-tree","--no-commit-id","--diff-filter=A","--no-renames",
+                          "--name-only","-r",sha,"--",paths[0]).decode().splitlines()
+        if not names:
+            continue
+        objects=replay._git("ls-tree","-r","--format=%(objectname)",sha,"--",*paths[1:],*names)
+        needed.update(objects.decode().splitlines())
+    subprocess.run(["git","-C",str(repo),"fetch","--no-tags","--no-write-fetch-head",
+                    "--no-recurse-submodules","--filter=blob:none","--stdin","origin"],
+                   input="".join(x+"\n" for x in sorted(needed)),text=True,check=True)
+
+
+def score(rows):
+    by_target=defaultdict(list)
+    for row in rows:
+        by_target[row["date"],row["hour"]].append(row)
+    revisions,closest=[],[]
+    for group in by_target.values():
+        group.sort(key=lambda x:x["gitAt"])
+        closest.append(group[-1])
+        for a,b in zip(group,group[1:]):
+            if a["gitAt"]>=b["gitAt"] or a["y"]!=b["y"]:
+                raise ValueError("ambiguous issue order or mixed actual vintage")
+            revisions.append(dict(hour=b["hour"],y=b["y"],a=a["legacy"],b=b["legacy"],
+                                  c=a["served"],d=b["served"]))
+    def summary(sample,steps):
+        result=paired(sample)
+        result.pop("champion",None)  # Legacy in this audit is the issued D0 curve.
+        return dict(**result,championRevision=change(steps,"a","b"),wRevision=change(steps,"c","d"))
+    return dict(allIssues=summary(rows,revisions),closest=summary(closest,[]),
+                byTarget={str(h):summary([r for r in rows if r["hour"]==h],
+                                         [r for r in revisions if r["hour"]==h])
+                          for h in sorted({r["hour"] for r in rows})})
+
+
+def run(repo, out, fetch=False):
+    report=json.loads((out/"report.json").read_bytes())
+    tip=report["dataSha"]
+    origins=weekly._origins(repo,tip)
+    monday=datetime.fromisoformat(report["latest"]["capturedAt"]).date()
+    labels=weekly._finalized(repo,report["labelSha"],monday)
+    days=[monday-timedelta(days=i) for i in range(7,0,-1)]
+    commits=[(d,sha) for d in days for at,sha in origins.get(d,[]) if at.hour<23]
+    missing={str(d):"missing_regular_origin" for d in days if not origins.get(d)}
+    rows=[]
+    with chdir(repo):
+        if fetch:
+            prefetch(repo,commits)
+        model=replay.fit_baseline()
+        for day,sha in commits:
+            truth=weekly._actuals(labels,day)
+            if len(truth)!=24:
+                missing[sha]="not_final"
+                continue
+            try:
+                issue=replay.from_commit(model,sha)
+            except ValueError as exc:
+                missing[sha]=str(exc)
+                continue
+            for point in issue["points"]:
+                h=point["hour"]
+                rows.append(dict(date=str(day),hour=h,gitAt=issue["gitAt"],originSha=sha,
+                                 y=float(truth[h]),champion=point["championMw"],legacy=point["championMw"],
+                                 served=point["candidateMw"]))
+    stats=score(rows)
+    weekly._write(out/"departure-rows.json",rows)
+    weekly._write(out/"departure.json",dict(
+        scope="retrospective W shadow, Git availability only; legacy=D0 and served=simulated W",
+        model=replay.dp.MODEL,dataSha=tip,trainingTree=replay.TRAINING_TREE,
+        hashes={j:hashlib.sha256(b.model_to_string().encode()).hexdigest() for j,b in model.boosters.items()},
+        exclusions=missing,**stats))
+    if missing:
+        print(f"::warning::W excluded {len(missing)} origins/dates; inspect departure.json")
+    if stats["allIssues"].get("days",0)!=7:
+        raise RuntimeError("incomplete W shadow week")
+    print("Weekly W paired issues:",len(rows),"08 JST:",stats["byTarget"].get("8"))
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo",type=Path,required=True)
+    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--prefetch",action="store_true")
+    args=parser.parse_args()
+    run(args.repo.resolve(),args.out.resolve(),args.prefetch)

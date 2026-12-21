@@ -328,7 +328,7 @@ Raw LightGBM Forecast
 | forecast | `same_regime_day_level_calibration` | 3일, shrinkage 0.25, 1000MW cap | 확정된 같은 레짐 일자의 지속적인 일간 bias만 보정합니다. 기간을 늘리면 안정적이고, shrinkage를 높이면 빠르지만 레짐 전환 지연 위험이 커집니다. |
 | serving calibration | `same_regime_day_level.max_state_lag_days` | 2일 | 발행일 기준 전체 freshness와 일본 영업일·휴일 달력 기준 같은 레짐 표본의 최신성을 함께 확인합니다. 해당 날짜가 빠지면 보정을 생략하며, 한도를 늘리면 오래된 증거를 허용하게 됩니다. |
 | serving calibration | `same_regime_day_level.application`, `require_day_ahead_origin` | `day_ahead_only`, true | D-1 발행 잔차를 D-1 예측에만 사용합니다. 별도 리드 일치 검증 없이 D0 적용이나 D0 seed 허용을 복구하지 않습니다. |
-| promotion | `scheduled_challenger_training_enabled`, `retrain_weekday` | false, 0 (월요일) | 일반 trainer가 보존된 시간별 booster를 교체하지 못하도록 v14 안정화 중 정기 후보 학습을 잠급니다. 명시적 candidate build만 허용하며, 동일한 Champion 보존형 검증 경로가 마련된 뒤에만 정기 학습을 다시 켭니다. |
+| promotion | `scheduled_challenger_training_enabled`, `retrain_weekday` | false, 0 (월요일) | 기존 ETL의 자동 학습·교체 경로만 끈다. 후보 학습은 [주간 심사](model-promotion-policy.md)에서 별도로 실행한다. |
 | promotion | `validation_window_days` | 28 | 평가할 때마다 최근 확정 28일을 사용합니다. 28일마다 한 번 재학습한다는 뜻이 아닙니다. |
 | promotion | 절대 품질 상한 | MAE 1000, WAPE 3.0%, shape 750, 최대 오차 6500 MW | 약한 baseline만 이겼지만 운영 품질이 나쁜 모델을 거부합니다. 구간별 상한은 MAE 1500, shape 1100 MW입니다. |
 | promotion | 예측 drift 상한 | 평균 900, 시간 최대 2500 MW | 전체 데이터로 학습한 Challenger가 오늘/내일 곡선을 Champion보다 과도하게 바꾸면 승격을 거부합니다. |
@@ -378,7 +378,7 @@ Raw LightGBM Forecast
 ### 승격과 리플레이 해석
 
 - 일반 주간 후보 학습은 현재 비활성입니다. v14-r2는 운영 artifact가 조용히 교체되지 않도록 명시적 고정 시점 복구 도구로만 생성·승격합니다.
-- 호환되는 미래 계약에서 정기 학습을 다시 켜면 매 실행마다 최근 확정 28일 rolling window를 평가하며, 평가 사이에 28일을 기다린다는 뜻은 아닙니다.
+- 기존 ETL 내부 검증의 28일 창과 주간 후보 평가의 27일 표본은 별개다.
 - Challenger 학습은 평가 당일의 부분 실측을 제외하고 `target_date` 이전 데이터만 사용합니다.
 - 검증은 timestamp 중복을 제거한 `window_days × 24`시간의 완전한 coverage를 요구합니다.
 - 오늘·내일 drift는 실제 서빙과 같은 weather/lag 입력에서 48개 유한값을 요구하며, 누락·`NaN`·무한값은 즉시 승격을 거부합니다.
@@ -412,7 +412,7 @@ Raw LightGBM Forecast
 | 23시 실측 지연 | 전날 마지막 실측 공백 | fallback source flag 확인 |
 | TEPCO ZIP 403 | GitHub Actions ETL 실패 | 로컬 ETL 또는 별도 runner 사용 |
 | 기상 API 장애 | 온도/습도 NaN 또는 fallback 과다 | `weather_source` 비율 확인 |
-| 요청한 재학습 실패 / 오래된 artifact 위험 | 명시적 요청 또는 활성화된 정기 학습 실행이 실패하거나 승인된 contract와 artifact 식별·최신성 상태가 불일치 | 먼저 `scheduled_challenger_training_enabled`, 강제 학습 의도, 최소 2,160개 유효 학습 행, 학습·검증 로그를 확인합니다. 현재 정기 학습은 의도적으로 꺼져 있으므로 Champion이 그대로라는 사실만으로 실패가 아닙니다. 유효한 Champion을 보존하고 실제 실패한 학습 시도나 artifact 불일치를 별도 기록합니다. |
+| 요청한 재학습 실패 / 오래된 artifact 위험 | 명시적 요청 또는 활성화된 정기 학습 실행이 실패하거나 승인된 contract와 artifact 식별·최신성 상태가 불일치 | 기존 ETL이 모델을 유지해도 주간 심사가 중단된 것은 아니다. 별도 Actions 실행과 보고서를 확인한다. |
 
 ---
 

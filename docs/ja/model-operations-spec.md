@@ -312,7 +312,7 @@ Raw LightGBM Forecast
 | forecast | `same_regime_day_level_calibration` | 3日、shrinkage 0.25、1000MW cap | 確定した同レジーム日の持続的な日次biasだけを補正します。期間を延ばすと安定し、shrinkageを上げると速い一方regime遷移遅延が増えます。 |
 | serving calibration | `same_regime_day_level.max_state_lag_days` | 2日 | 発行日基準の全体freshnessと、日本の営業日・休日暦に照らした同一レジーム標本の新しさを確認します。該当日が欠ければ補正を省略し、上限を上げると古い証跡を許容します。 |
 | serving calibration | `same_regime_day_level.application`, `require_day_ahead_origin` | `day_ahead_only`, true | 不変D-1残差をD-1予測にのみ使用します。リード一致検証なしにD0適用やD0 seedを復活させません。 |
-| promotion | `scheduled_challenger_training_enabled`, `retrain_weekday` | false、0（月曜） | 汎用trainerが保持済み時間別boosterを置換しないよう、v14安定化中は定期候補学習をロックします。明示的candidate buildだけを許可し、同じChampion保持型validation経路が整ってから再開します。 |
+| promotion | `scheduled_challenger_training_enabled`, `retrain_weekday` | false、0（月曜） | ETL 内での自動学習・置換のみ無効です。候補の学習は[週次審査](model-promotion-policy.md)で別途実行します。 |
 | promotion | `validation_window_days` | 28 | 評価ごとに直近の確定28日を使います。28日ごとに一度だけ再学習する意味ではありません。 |
 | promotion | 絶対品質上限 | MAE 1000、WAPE 3.0%、shape 750、最大誤差6500 MW | 弱いbaselineを上回っても運用品質が低いモデルを拒否します。segment上限はMAE 1500、shape 1100 MWです。 |
 | promotion | 予測drift上限 | 平均900、時間最大2500 MW | 全データ学習Challengerが今日・明日の曲線をChampionから過度に変える場合は昇格を拒否します。 |
@@ -362,7 +362,7 @@ Raw LightGBM Forecast
 ### 昇格とreplayの解釈
 
 - 汎用の週次候補学習は現在無効です。v14-r2は運用artifactが暗黙に置換されないよう、明示的fixed-origin復旧toolだけで生成・昇格します。
-- 互換性のある将来contractで定期学習を再開する場合、各実行は直近の確定28日rolling windowを評価し、評価間隔が28日という意味ではありません。
+- 従来の ETL 内部検証の28日間と、週次審査の評価対象27日間は別です。
 - Challenger学習は評価当日の部分実績を除外し、`target_date`より前のデータだけを使用します。
 - 検証はtimestamp重複を除いた正確な`window_days × 24`時間のcoverageを要求します。
 - 今日・明日のdriftは実配信相当のweather/lag入力で48個の有限値を要求し、欠落・`NaN`・無限値は昇格を拒否します。
@@ -396,7 +396,7 @@ Raw LightGBM Forecast
 | 23時実績遅延 | 前日最終実績が欠ける | fallback source flagを確認 |
 | TEPCO ZIP 403 | GitHub Actions ETLが月次CSVを取得できない | ローカルETLまたは別runnerを使う |
 | 気象API障害 | 気温/湿度NaNまたはfallback過多 | `weather_source`比率を確認 |
-| 要求した再学習の失敗 / 古いartifactのリスク | 明示要求または有効な定期学習が失敗する、あるいは承認contractとartifactの識別・鮮度が不一致 | まず`scheduled_challenger_training_enabled`、強制学習の意図、最低2,160有効学習行、学習・検証ログを確認します。現在の定期学習は意図的に無効で、Championが変わらないことだけでは失敗ではありません。有効なChampionを維持し、実際の学習失敗やartifact不一致を別記録します。 |
+| 要求した再学習の失敗 / 古いartifactのリスク | 明示要求または有効な定期学習が失敗する、あるいは承認contractとartifactの識別・鮮度が不一致 | ETL で現行モデルが維持されても、週次審査の停止を意味しません。Actions の実行結果と報告書を確認します。 |
 
 ---
 

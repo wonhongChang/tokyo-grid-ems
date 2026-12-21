@@ -1,0 +1,54 @@
+name: Weekly challenger review
+
+on:
+  schedule:
+    - cron: '45 2 * * 1' # Monday 11:45 JST, after morning ETL
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-challenger-review
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      OMP_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Read public issue history without a writable checkout
+        run: |
+          git clone --bare --single-branch --branch data --no-tags --depth=720 --filter=blob:none \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/history.git"
+          test "$(( $(date +%s) - $(git -C "$RUNNER_TEMP/history.git" log -1 --format=%ct) ))" -lt 21600
+      - name: Train latest and evaluate older cohort independently
+        run: |
+          python -m python.eval.weekly_challenger --repo "$RUNNER_TEMP/history.git" --out "$RUNNER_TEMP/review"
+          jq '{status,scope,limitations,dataSha,cutoff,cutoffAgeDays,ageAlert,latest: .latest.status,horizons: .horizons | map_values({days,decision,reasons,maeGainPct,absoluteErrorSavedMw})}' "$RUNNER_TEMP/review/report.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Replay read-only W shadow and audit harmful revisions by target
+        run: |
+          repo="$RUNNER_TEMP/history.git"
+          git -C "$repo" fetch --no-tags --depth=1 --filter=blob:none origin 105312383ef238ba66ce2b32225db374abf975f4
+          python -m python.eval.weekly_departure --repo "$repo" --out "$RUNNER_TEMP/review" --prefetch
+          jq '{scope,all: .allIssues.n,closest: .closest.n,eight: (.byTarget["8"] | {championRevision,wRevision})}' "$RUNNER_TEMP/review/departure.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain dated manifests, artifacts and paired evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-refresh-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review/
+          if-no-files-found: error
+          retention-days: 90

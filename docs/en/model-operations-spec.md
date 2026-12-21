@@ -314,7 +314,7 @@ Every guard should have a cap, shrinkage, and metadata footprint.
 | forecast | `same_regime_day_level_calibration` | 3 days, 0.25 shrinkage, 1000MW cap | Corrects persistent day-level bias from finalized same-regime days only. More history is smoother; higher shrinkage reacts faster but increases regime-change lag. |
 | serving calibration | `same_regime_day_level.max_state_lag_days` | 2 days | Check global freshness relative to issue date and the actual matching cohort against recent Japanese business/holiday dates. Missing cohort dates skip the prior; increasing the limit permits older evidence. |
 | serving calibration | `same_regime_day_level.application`, `require_day_ahead_origin` | `day_ahead_only`, true | Use immutable D-1 residuals only for D-1 forecasts. Do not restore D0 application or D0 seeds without horizon-matched validation. |
-| promotion | `scheduled_challenger_training_enabled`, `retrain_weekday` | false, 0 (Monday) | Scheduled candidate training is locked during v14 stabilization because the generic trainer would replace the preserved hourly boosters. Only an explicit candidate build may run; re-enable scheduling after a matching Champion-preserving validation path exists. |
+| promotion | `scheduled_challenger_training_enabled`, `retrain_weekday` | false, 0 (Monday) | Only the legacy in-ETL train-and-replace path is off. The [weekly review](model-promotion-policy.md) trains candidates separately. |
 | promotion | `validation_window_days` | 28 | Uses the latest 28 complete days at every evaluation. This is a rolling evidence window, not a 28-day retraining interval. |
 | promotion | absolute quality limits | MAE 1000, WAPE 3.0%, shape 750, max error 6500 MW | Rejects a challenger even when it beats a weak baseline but remains operationally poor. Segment limits are MAE 1500 and shape 1100 MW. |
 | promotion | prediction drift limits | mean 900, hourly max 2500 MW | Rejects a full-data challenger whose today/tomorrow curve moves too far from the champion. |
@@ -364,7 +364,7 @@ Every guard should have a cap, shrinkage, and metadata footprint.
 ### Promotion and replay semantics
 
 - Generic weekly candidate training is currently disabled. v14-r2 is built and promoted only through explicit fixed-origin recovery tools so the production artifact cannot be silently replaced.
-- When scheduled training is re-enabled for a compatible future contract, each run evaluates the latest rolling 28 complete days; it does not wait 28 days between evaluations.
+- The legacy ETL validation window of 28 days is separate from the 27 scored dates in the weekly screen.
 - Challenger training excludes partial target-day observations and uses only rows before `target_date`.
 - Validation requires duplicate-free coverage of exactly `window_days × 24` hours.
 - Today/tomorrow drift requires 48 finite values on production-equivalent weather and lag inputs; missing, `NaN`, or infinite values reject promotion.
@@ -398,7 +398,7 @@ Every guard should have a cap, shrinkage, and metadata footprint.
 | Late-hour actual delay | previous day lacks final actuals | inspect fallback source flags |
 | TEPCO ZIP 403 | GitHub Actions ETL cannot fetch monthly CSV | use local ETL or a separate runner |
 | Weather API issue | NaN weather or excessive fallback | inspect `weather_source` ratios |
-| Requested retraining failure / stale artifact risk | an explicitly requested or enabled scheduled training run fails, or artifact identity/freshness is inconsistent with its approved contract | first check `scheduled_challenger_training_enabled`, force-train intent, minimum 2,160 valid training rows, and training/validation logs. Current scheduled training is intentionally disabled; an unchanged Champion is not itself a failure. Preserve the valid Champion and record an actual failed training attempt or artifact mismatch separately. |
+| Requested retraining failure / stale artifact risk | an explicitly requested or enabled scheduled training run fails, or artifact identity/freshness is inconsistent with its approved contract | Keeping the incumbent in ETL is not evidence of a missed review. Check the separate Actions run and report. |
 
 ---
 

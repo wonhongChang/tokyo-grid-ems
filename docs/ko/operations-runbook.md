@@ -94,7 +94,9 @@ ETL 컨테이너에는 프로젝트 보고서 키와 명시한 설정만 전달�
 
 ## 5. 모델 후보 운영
 
-v14-r2 안정화 중에는 `scheduled_challenger_training_enabled: false`가 월요일 ETL이 승격 artifact를 교체하지 못하게 한다. 새 후보는 명시적 builder와 고정 시점 복구 경로로만 만든다. `validation_window_days: 28`은 최근 확정 28일을 쓰는 rolling 근거이며, 28일마다 모델을 교체한다는 뜻이 아니다.
+월요일 11:45 JST에 `Weekly challenger review`가 실행된다. `scheduled_challenger_training_enabled: false`는 ETL 내부 교체만 막는다. 수동 실행도 같은 읽기 전용 워크플로를 사용한다. 실패하면 원래 모델을 유지하고 발행 이력, 확정 실측, SHA와 `report.json`의 제외 내역을 확인한다. 90일이 지나기 전에 필요한 모델과 증거를 보존한다. 중단 시 이 워크플로만 비활성화한다.
+
+같은 작업의 `departure.json`은 직전 7일의 정규 발행을 W로 재생한다. `legacy`는 당시 D0, `served`는 실제 공개값이 아닌 모의 W다. 전체·최근접 및 08시를 포함한 대상 시간별 수정 손실을 확인한다. `latest`는 신규 학습본이며, 4주 전 입력으로 다시 학습한 `evaluated`의 점수로 승격할 수 없다.
 
 성능 저하 Champion의 복구 승격은 [모델 승격 및 성능 저하 Champion 정책](model-promotion-policy.md)을 따른다. temporal recovery gate, 보조 기간, drift, shadow 근거, 명시적 승인이 모두 있어야 하는 fail-closed 경로다.
 

@@ -2,15 +2,26 @@
 
 言語: [English](../en/model-promotion-policy.md) / [한국어](../ko/model-promotion-policy.md)
 
-状態: v14復旧候補を隔離stagingへ昇格済み。remote配備と72時間安定化監視はoperator公開後に開始
+運用状況: D0・D-1はv14-r2を継続。定期再学習と本番モデルの切り替えは別々に管理する。
 
-基準日: 2026-08-21 JST
+基準日: 2026-12-21 JST
 
 ## 目的
 
 本ポリシーは健全なChampionを保護しつつ、既存モデルの性能が長期間低下した場合に、より良いChallengerが一つの絶対基準だけで無期限に拒否される問題を防ぐ。
 
-現行実装はChallengerをseasonal baselineと固定の絶対上限で評価し、Championとは今日・明日のprediction driftだけを比較する。そのため、ChallengerがChampionより実質的に正確でも絶対上限またはdriftを超えると、弱いChampionが継続する可能性がある。
+従来のETLは同一バージョンの再学習時に季節基準と絶対上限を確認するが、稼働中の重みとの誤差比較は行わない。そのため、定期学習と比較を独立させた。
+
+## 定期再学習と部分採用
+
+[Weekly challenger review](../../.github/workflows/weekly-challenger.yml) は毎週月曜11:45（日本時間）または手動で実行する。公開データの履歴を読み取るだけで、ETLの直接切り替え設定 `scheduled_challenger_training_enabled` は無効のままとする。停止する場合はこのワークフローだけを無効にする。
+
+- [学習・検証](../../python/eval/weekly_challenger.py): 月曜7時以上11時未満の最後の定期コミットから、前日までの24時間分が確定した日だけを使う。最新の学習結果 `latest` は未評価。4週間前の月曜時点の入力から再学習した `evaluated` だけを、翌火曜から評価前日の日曜までの27日間で採点する。実際の並行配信ではなく、過去の入力を復元した検証である。
+- 稼働モデルの固定SHAを確認し、両モデルに同じ保存済みキャッシュを与える。D0は当日の6時以上9時未満の最後のコミットで9～23時、D-1は前日の15時以上18時未満の最後のコミットで全24時間を対象とする。対象日当日の実績はすべて伏せ、リアルタイムの気温補正と実績の追加は再現しない。Gitの記録時刻（日本時間）に基づく一次審査（`screen_only`）であり、本番入力・運用補正・実際の公開時刻・予測修正の有効性は別に検証する。
+- [判定](../../python/eval/promotion_routes.py): 同一仕様の更新は適用日14日以上、構造変更は21日以上とし、いずれも予定日の90%以上を比較する。D0・D-1・H1・H2を個別に審査する。季節、時間帯、営業日、気温、気象条件、データの受信条件は事前に登録し、未使用データで検証する。入力が不足または遅延した場合は現行モデルを使い、全体の成績に含める。
+- 全体の期待MAEが2%以上改善し、絶対誤差の合計も減ることを求める。悪化の許容幅はRMSEで5%、絶対誤差の95パーセンタイルと区分別MAEで10%。最大誤差は増加が500MW以内かつ6,500MW以下とする。予測区間を出す場合は95%区間の包含率低下を3ポイント以内、平均幅の増加を10%以内とする。
+- 日単位のブートストラップによるMAE比の95%信頼区間上限が不明または1以上の場合や、予測差が平均900MWまたは最大2,500MWを超える場合は別途検証する。大幅な変化が実際に誤差を減らしたかを確認する。通過は審査対象となることを表し、自動切り替えは行わない。適用するモデル本体、運用方針、代替経路、切り戻しを別途確認する。緊急復旧には従来の手順を適用する。
+- Actionsではモデル、入力SHA、比較行、判定理由（`report.json`）を90日間保存する。再利用前にモデル本体・推定器のハッシュと入力・コードの版を照合する。現行モデルの学習締め日から56日を超えると警告し、学習・評価エラーや標本不足はジョブの失敗とする。以下の2026年8月の復旧基準とサービス目標案は週次の判定には用いない。
 
 ## バージョン原則
 
@@ -18,12 +29,12 @@
 - 同じcontractを新しいデータで再学習してもversionは維持する。
 - v12はv13に継承された過去系譜として保存し、active candidate poolからは除外する。
 - v13は、v14が劣化v11だけを上回ったのではないことを証明するための旧Challenger基準とする。
-- v14はstagingで承認された次期Champion契約とする。同じcontractを新しいデータで再学習する場合はv14 buildであり、feature・target・ensemble・inference契約が変わる場合だけ次versionへ進める。
+- v14-r2は現在の日次運用モデルである。同一仕様の再学習結果は重みのハッシュで区別する。
 
 ## 基本原則
 
 1. 通常昇格の絶対品質基準を安易に緩和しない。
-2. ChampionとChallengerは同一の学習cutoff、holdout、入力contractで直接比較する。
+2. 構造変更時は学習締め日をそろえる。再学習の効果を測るときは締め日だけを変え、評価対象と発行時の入力をそろえる。
 3. TEPCO予測は外部benchmarkと診断信号に限定し、学習・補正・昇格targetには使用しない。
 4. 大きなprediction driftは直ちに性能低下を意味しない。自動昇格を止めてshadow検証を要求する信号として扱う。
 5. 通常昇格と性能低下Championの復旧昇格を分離する。
@@ -40,7 +51,7 @@
 
 最終観測気象のみを使うreplayはmodel mapping診断には有効だが、運用入力を完全には再現しないため単独の昇格根拠にしない。
 
-## 通常昇格経路
+## 従来のETLの採用条件とサービス目標案
 
 原型temporal replayの安全上限と実運用品質の合格基準を分離する。既存値はfail-closed temporal安全上限としてのみ維持し、通常昇格にはより厳しいfrozen-originまたはshadow運用品質gateを追加する。
 
@@ -214,4 +225,4 @@ Prediction driftは変化リスク指標であり、精度指標ではない。
 - 実装済み: 同一cutoff v11/v13/v14 replay、漏洩防止D0/D-1 fixed-origin replay、exact-artifact holdout、4 report復旧承認、degraded health、drift分岐、`lastEvaluation`、Champion/rollback artifactのatomic保存。
 - 実装済み: append-only matched-vintage capture、120秒以内の過去同一実行import、lead bucket指標、日付block bootstrap。
 - 収集中: 28/84日matched-vintage履歴。完了前の`forecast_accuracy.json`は最新値ベースの運用参考に限定する。
-- 進行中: 正確に昇格したartifactとreportをdata branchへ公開し、保存済みv11 rollback artifactと比較しながら確定運用3日を監視する。
+- 週次審査の結果はActionsに別途保存し、ETLの `metrics/model_promotion.json` は上書きしない。
