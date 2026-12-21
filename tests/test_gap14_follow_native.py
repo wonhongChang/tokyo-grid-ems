@@ -30,11 +30,12 @@ def _csv(rows):
         num(r["usagePct"]), num(r["supplyMw"], 10)]) + "\n" for r in rows)
 
 
-@pytest.mark.parametrize("base,artifact", [
-    (BASE, refit.REFERENCE), (BASE, refit.ARTIFACT), (BASE, refit.winter.ARTIFACT),
-    (EVENING, refit.winter.ARTIFACT),
-], ids=["original", "refit", "winter", "evening"])
-def test_private_preview_matches_regular_d0(tmp_path, monkeypatch, base, artifact):
+@pytest.mark.parametrize("base,artifact,tracking", [
+    (BASE, refit.REFERENCE, False), (BASE, refit.ARTIFACT, False), (BASE, refit.winter.ARTIFACT, False),
+    (EVENING, refit.winter.ARTIFACT, False), (BASE, refit.winter.ARTIFACT, True),
+], ids=["original", "refit", "winter", "evening", "tracking"])
+def test_private_preview_matches_regular_d0(tmp_path, monkeypatch, base, artifact, tracking):
+    monkeypatch.setenv("TGEMS_D0_W", "1" if tracking else "0")
     monkeypatch.setattr(socket.socket, "connect", lambda *a: pytest.fail("network disabled"))
     monkeypatch.setenv("GIT_NO_LAZY_FETCH", "1")
     monkeypatch.setenv("GIT_ALTERNATE_OBJECT_DIRECTORIES",
@@ -101,6 +102,7 @@ def test_private_preview_matches_regular_d0(tmp_path, monkeypatch, base, artifac
         return fresh.reset_index()
 
     delta = tmp_path / "delta"
+    monkeypatch.setattr(rb, "ts_now", issue.isoformat)
     assert rows[slot-1]["actualSource"] == "observed"
     assert sd.compute(root, delta, sha, _csv(rows), issue, cfg, refresh_weather=fixed_weather,
                       clock=lambda: issue) == "changed"
@@ -114,6 +116,9 @@ def test_private_preview_matches_regular_d0(tmp_path, monkeypatch, base, artifac
     assert preview["series"][:slot+1] == baseline["series"][:slot+1]
     sd.write(root / ACTUAL, sd.read(delta / ACTUAL))
     expected = regular(issue)
+    if tracking:
+        assert expected["model"]["tracking"] == "applied"
+        assert preview["model"].pop("trackingPolicy") == expected["d0Refit"]["tracking"]["policy"]
     assert preview["model"] == expected["model"]
     assert preview["servingPolicyFingerprint"] == expected["servingPolicyFingerprint"]
     assert preview["series"][slot+1:] == expected["series"][slot+1:]

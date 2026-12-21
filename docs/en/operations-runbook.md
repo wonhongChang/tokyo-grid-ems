@@ -96,7 +96,7 @@ The ETL container receives only the project report key and explicitly listed set
 
 `Weekly challenger review` runs Monday at 11:45 JST. `scheduled_challenger_training_enabled: false` prevents in-ETL replacement. Use the same read-only workflow for a manual review. On failure retain the incumbent and inspect issuance history, final labels, hashes and exclusions in `report.json`. Preserve required evidence and models before the 90-day expiry. Disable only this workflow to stop the reviews.
 
-The same run produces `departure.json` from the preceding seven days of regular issues. Here `legacy` is the issued D0; `served` simulates W and was not published. Check all issues, closest and target-hour revision damage, especially 08 JST. Never assign the four-week-older refit's (`evaluated`) score to the fresh `latest` artifact.
+For `departure.json`, `legacy` is the same-issue forecast before W, `served` is simulated W, and `issuedMw` in the row file is the actual main point. Check 08:00 and the transition into the current hour. [Tracking switches and audit](../operations/public-freshness-and-pages.md#d0-tracking). The weekly refit's `latest` does not inherit `evaluated` performance.
 
 If fitting and scoring completed and only W failed, dispatch with `shadow_only` in the same week. This archives just W evidence. Retain the original run for models and scores and verify matching `labelSha` across the two runs.
 

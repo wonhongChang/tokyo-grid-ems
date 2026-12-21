@@ -96,7 +96,7 @@ ETL 컨테이너에는 프로젝트 보고서 키와 명시한 설정만 전달�
 
 월요일 11:45 JST에 `Weekly challenger review`가 실행된다. `scheduled_challenger_training_enabled: false`는 ETL 내부 교체만 막는다. 수동 실행도 같은 읽기 전용 워크플로를 사용한다. 실패하면 원래 모델을 유지하고 발행 이력, 확정 실측, SHA와 `report.json`의 제외 내역을 확인한다. 90일이 지나기 전에 필요한 모델과 증거를 보존한다. 중단 시 이 워크플로만 비활성화한다.
 
-같은 작업의 `departure.json`은 직전 7일의 정규 발행을 W로 재생한다. `legacy`는 당시 D0, `served`는 실제 공개값이 아닌 모의 W다. 전체·최근접 및 08시를 포함한 대상 시간별 수정 손실을 확인한다. `latest`는 신규 학습본이며, 4주 전 입력으로 다시 학습한 `evaluated`의 점수로 승격할 수 없다.
+`departure.json`에서 `legacy`는 같은 발행의 W 적용 전 값, `served`는 W 모의 결과다. 실제 공개값은 행별 파일의 `issuedMw`다. 08시와 정각 진입 시 손실을 확인한다. [추적 정책 스위치와 점검](../operations/public-freshness-and-pages.md#d0-tracking). 주간 재학습의 `latest`는 `evaluated`의 성적을 승계하지 않는다.
 
 학습·채점은 완료되고 W만 실패한 경우 같은 주 안에 수동 실행 옵션 `shadow_only`를 선택한다. 이때 W의 주간 근거만 보관하며 학습본과 점수는 원래 실행에서 찾는다. 두 실행의 `labelSha`를 대조한다.
 

@@ -90,12 +90,18 @@ def replay(model: dp.Model, published: datetime, snapshot: dict, native: dict,
     midnight = issued.replace(hour=0, minute=0, second=0, microsecond=0)
     prior = cache.ts.between(midnight - timedelta(days=63), midnight, inclusive="left")
     history = dp.daily_load(cache.loc[prior])
-    estimates = dp.predict(model, issued, obs, history, points)
+    # Audit against the simultaneous control. Do not apply W twice after rollout.
+    control = dict(points)
+    if "tracking" in native["model"]:
+        from ..forecast.d0_tracking import winter_rows
+        baseline = winter_rows(native)
+        control = {h: baseline[h]["forecastMw"] for h in points}
+    estimates = dp.predict(model, issued, obs, history, control)
     return {
         "candidate": dp.MODEL, "cutoffExclusive": str(model.cutoff), "championSha256": expected,
         "generatedAt": issued.isoformat(), "gitAt": published.astimezone(dp.JST).isoformat(),
         "lastObservedHour": max(obs, default=None),
-        "points": [{"hour": h, "championMw": value, "candidateMw": estimates[h]}
+        "points": [{"hour": h, "championMw": value, "controlMw": control[h], "candidateMw": estimates[h]}
                    for h, value in points.items()],
     }
 

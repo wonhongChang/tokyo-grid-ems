@@ -68,7 +68,7 @@ export interface ForecastJSON {
   date: string
   timezone: string
   availability: Availability
-  model?: { name: string; version: string; nWeeks: number }
+  model?: { name: string; version: string; nWeeks: number; tracking?: string }
   d1PointPolicy?: { mode?: string; scope?: string }
   peak?: {
     forecastMw: number

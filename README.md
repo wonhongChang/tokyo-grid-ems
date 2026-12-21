@@ -16,6 +16,8 @@ On **Today**, the blue line is the production model’s forecast (the **Champion
 
 From December 21, 2026 through February 28, 2027, the **same-day forecast** (D0) uses a [winter LightGBM model](docs/en/model-operations-spec.md) that accounts for how temperature changes affect electricity use for heating. Each time we publish the winter forecast (T), we save the standard forecast (B) from the same run for comparison. The day-ahead model (D-1) is unchanged.
 
+Once three completed hourly readings are available, the winter model can use recent demand to update the next few hours (T+W). It does not anticipate a cold morning before readings arrive. Five-minute tracking for the full curve is evaluated separately, not served.
+
 **Historical replay, not live results.** Both models were trained on data through November 22, 2026. In a 27-day replay, mean absolute error was 1,017.76 MW for the standard model and 960.82 MW for the winter model. The winter model had a lower error on only 13 of those days.
 
 The **Next-hour forecast** (H1) is separate from the daily curve. On eligible regular intraday runs, SD-Pulse-L/1 uses recent five-minute TEPCO readings to predict average demand for the next full hour. If the inputs or prediction fail checks, the original SD-H1-P50 takes over. We compare the last H1 issue confirmed before each target hour with the original H1 and **the Champion from that run**, against the same observed demand.

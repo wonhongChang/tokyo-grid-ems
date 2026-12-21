@@ -46,6 +46,7 @@ interface Translations {
   championForecast: string; d1Raw: string; sameDayObserved: string; forecastBuilt: string; publicationUnknown: string
   d0Refit: string
   d0Winter: string
+  d0Tracking: string
   severityCritical: string
   severityWarning: string
   severityInfo: string
@@ -115,6 +116,7 @@ const KO: Translations = {
   championForecast: 'LightGBM Champion · 운영 보정을 적용한 하루 예측', d1Raw: 'LightGBM · 이번 D-1 갱신은 Raw 중심값 사용', sameDayObserved: '당일 잠정 실측과 공개 예측',
   d0Refit: '남은 시간 예측 · 2026년 11월 22일까지 학습한 LightGBM',
   d0Winter: '남은 시간 예측 · 겨울철 기온 변화를 반영한 LightGBM',
+  d0Tracking: '겨울 모델 T+W · 가까운 시간대는 최근 실측 수요도 반영',
   forecastBuilt: '예측 생성', publicationUnknown: '원 발행 시각 미확인',
   severityCritical: '위험',
   severityWarning: '경고',
@@ -185,6 +187,7 @@ const EN: Translations = {
   championForecast: 'LightGBM Champion · daily forecast with serving adjustments', d1Raw: 'LightGBM · raw center for this D-1 update', sameDayObserved: 'Provisional observations and published forecast',
   d0Refit: 'Remaining hours · LightGBM trained through Nov 22, 2026',
   d0Winter: 'Remaining hours · LightGBM with winter temperature trends',
+  d0Tracking: 'Winter model T+W · Recent demand informs the next few hours',
   forecastBuilt: 'Forecast generated', publicationUnknown: 'Original publication time unverified',
   severityCritical: 'Danger',
   severityWarning: 'Warning',
@@ -255,6 +258,7 @@ const JA: Translations = {
   championForecast: 'LightGBM Champion・運用補正を適用した日別予測', d1Raw: 'LightGBM・今回のD-1更新は補正前の中心値を使用', sameDayObserved: '当日の暫定実績と公開予測',
   d0Refit: '今後の予測 · 2026年11月22日までのデータで学習したLightGBM',
   d0Winter: '今後の予測 · 冬の気温変化を考慮したLightGBM',
+  d0Tracking: '冬季モデル T+W · 直近の需要実績を数時間先までの予測に反映',
   forecastBuilt: '予測生成', publicationUnknown: '当初の公開時刻は未確認',
   severityCritical: '危険',
   severityWarning: '警告',

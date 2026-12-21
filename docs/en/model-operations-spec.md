@@ -16,6 +16,10 @@ Each run checks the model files, configuration, inputs and 24 hourly points and 
 
 **Development replay, not observed service performance.** November 24 to December 20, 2026: 27 days, 457 issues and 6,090 pre-start predictions. Mean absolute error (MAE) was 1,096.35 MW for A, 1,017.76 MW for B and 960.82 MW for T. The 5.59% reduction versus B fell to 2.72% without December 20. T improved on 13 of 27 days; the day-level 95% confidence interval for its MAE ratio to B (0.8874–1.0067) includes 1. Future gains are uncertain.
 
+**Short horizons (T+W/1).** With `TGEMS_D0_W=1`, combine T after its usual correction with SD-Departure/2-W. Compare the last three completed hours with eight previous days of the same business type. The last observation, not the wall clock, anchors the six leads. Only future full hours can change. Preserve T's interval widths, prior-day control, H1 input and the T vs B report. Missing inputs or a failed W check leave T in place. [Release and audit](../operations/public-freshness-and-pages.md#d0-tracking).
+
+Development replay on the same 6,090 rows: T 960.82 → T+W 930.18 MW MAE. On 621 last pre-start forecasts: 669.45 → 499.92 MW. Revision p95 rose from 542.8 to 580.2 MW. These are not live results.
+
 **Review.** Where winter issues exist, the report compares T with B from the same run, using the last retained T forecast generated before each hour and finalized observations. It does not pool those pairs with B versus A, or certify when the page went live. Review after at least 7 finalized days and 100 paired target hours, not 100 repeated issues. Inspect non-business days, 08:00 and harmful revisions separately. This is not automatic renewal.
 
 **Rollback.** To return to B, set GitHub variable `TGEMS_D0_WINTER=0` and create `data/raw/.d0-winter.disabled` in the Windows operations root. Leave the refit enabled. To return to A, set `TGEMS_D0_REFIT=0` and create `data/raw/.d0-refit.disabled`. Verify the model SHA, preserved hours and H1 ledger on the next regular issue. Do not rewrite past releases.

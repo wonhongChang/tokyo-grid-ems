@@ -96,7 +96,7 @@ ETL コンテナにはプロジェクトのレポート用キーと明示した�
 
 毎週月曜 11:45（日本時間）に `Weekly challenger review` が実行されます。`scheduled_challenger_training_enabled: false` は ETL 内の置換を防ぐ設定です。手動実行も同じ読み取り専用ワークフローを使います。失敗時は現行モデルを維持し、発行履歴、確定実績、SHA、`report.json` の除外理由を確認します。必要なモデルと検証記録は90日以内に保管します。停止する際はこのワークフローだけを無効にします。
 
-同じ実行の `departure.json` は、直近7日分の定時発行を W で再現した結果です。`legacy` は当時の D0、`served` は公表値ではなく W の試算です。全発行、直前の予測、8時を含む対象時間別の修正による損失を確認します。新しい学習結果 `latest` に、4週前の入力で再学習した `evaluated` の成績は引き継げません。
+`departure.json` の `legacy` は同じ発行時点の W 適用前の値、`served` は W の試算値です。実際の公開値は明細の `issuedMw` で確認します。8時台と対象時間に入った時点の修正による損失に注意してください。[切り戻しと監視](../operations/public-freshness-and-pages.md#d0-tracking)。週次学習の `latest` に `evaluated` の成績は引き継げません。
 
 学習・評価が完了し、W だけが失敗した場合は同じ週に手動実行で `shadow_only` を選択します。W の検証結果のみを保存するため、学習済みモデルと成績は元の実行から取得し、両方の `labelSha` が一致することを確認します。
 

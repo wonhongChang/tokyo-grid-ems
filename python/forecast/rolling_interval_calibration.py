@@ -110,6 +110,8 @@ def build_lead_conformal_profile(
                     rows = control
                 elif source == refit.winter.ARTIFACT and artifact_hash == refit.ARTIFACT:
                     rows = snapshot["d0Refit"]["baselineSeries"]
+                elif source == artifact_hash == refit.winter.ARTIFACT and "tracking" in snapshot["model"]:
+                    rows = snapshot["d0Refit"]["tracking"]["winterSeries"]
             elif source != artifact_hash:
                 # Warm start from actual prior v14 issues (including D-1).
                 # Once available, B contributes its own D0 errors, never both.

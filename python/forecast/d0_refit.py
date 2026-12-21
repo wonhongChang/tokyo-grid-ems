@@ -119,6 +119,9 @@ def reference_rows(doc):
             raise ValueError("winter_identity")
         _validate(data["baselineSeries"], day)
         proof = _winter_digest(issued, doc["series"], rows, data["baselineSeries"], data["preservedHours"])
+        if "tracking" in doc["model"] or "tracking" in data or "trackingSha256" in data:
+            from .d0_tracking import verify
+            verify(doc, proof)
     else:
         if doc["model"]["artifactSha256"] != ARTIFACT or "baselineSeries" in data:
             raise ValueError("unknown_refit")
@@ -218,16 +221,20 @@ def retained_comparison(root, day, actual):
         if snap.get("targetDate") != day or "d0Refit" not in snap:
             continue
         reference = reference_rows(snap)
+        estimates = snap["series"]
         if snap["model"]["artifactSha256"] == winter.ARTIFACT:
             # Never pool B vs A with winter vs B on switch/rollback days.
             if version != winter.EDITION:
                 by_target.clear()
                 version = winter.EDITION
             reference = snap["d0Refit"]["baselineSeries"]
+            if "tracking" in snap["model"]:
+                # The existing operations report compares T vs B, not W vs B.
+                estimates = snap["d0Refit"]["tracking"]["winterSeries"]
         elif version == winter.EDITION:
             continue
         issued = datetime.fromisoformat(snap["generatedAt"])
-        for h, (p, a) in enumerate(zip(snap["series"], reference, strict=True)):
+        for h, (p, a) in enumerate(zip(estimates, reference, strict=True)):
             key = p["ts"]
             if (key != a["ts"] or key not in truth or h in snap["d0Refit"]["preservedHours"]
                     or issued >= datetime.fromisoformat(key)):

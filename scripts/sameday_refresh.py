@@ -314,6 +314,7 @@ def compute(
             stage_forecasts=built.stages,
             reference=artifact == CHAMPION,
             baseline=artifact == d0_refit.ARTIFACT,
+            winter=artifact == d0_refit.winter.ARTIFACT,
         )
         diagnostic = read(
             scratch / "reports" / "internal" / "operational-calibration" / f
@@ -348,6 +349,17 @@ def compute(
         if not received <= issue <= generated:
             raise ValueError("invalid supplementary issue clock")
         first_target = generated.hour + 1
+        tracking = inc.get("d0Refit", {}).get("tracking")
+        if tracking and tracking["status"].startswith("fallback"):
+            raise ValueError("cannot isolate cadence after a W failure")
+        if tracking and tracking["status"] != "off":
+            from python.forecast import d0_tracking as tw
+            future, mode = tw.estimate(generated, pred["series"],
+                                       tw.inputs(read(scratch / "actual" / f), diagnostic, generated),
+                                       effective)
+            tw.overlay(pred, future, diagnostic)
+            pred["model"].update(tracking=mode, trackingPolicy=tw.POLICY)
+            diagnostic["tracking"] = dict(policy=tw.POLICY, status=mode)
         pred["series"][:first_target] = inc["series"][:first_target]
         pred["intervalCalibration"]["preservedThroughHour"] = generated.hour
         write(scratch / "forecast" / f, pred)

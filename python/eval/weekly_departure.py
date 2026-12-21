@@ -72,7 +72,7 @@ def score(rows):
                                   c=a["served"],d=b["served"]))
     def summary(sample,steps):
         result=paired(sample)
-        result.pop("champion",None)  # Legacy in this audit is the issued D0 curve.
+        result.pop("champion",None)
         return dict(**result,championRevision=change(steps,"a","b"),wRevision=change(steps,"c","d"))
     return dict(allIssues=summary(rows,revisions),closest=summary(closest,[]),
                 byTarget={str(h):summary([r for r in rows if r["hour"]==h],
@@ -121,12 +121,13 @@ def run(repo, out, fetch=False, standalone=False):
                 h=point["hour"]
                 rows.append(dict(date=str(day),hour=h,gitAt=issue["gitAt"],originSha=sha,
                                  championSha256=issue["championSha256"],
-                                 y=float(truth[h]),champion=point["championMw"],legacy=point["championMw"],
+                                 y=float(truth[h]),champion=point["controlMw"],legacy=point["controlMw"],
+                                 issuedMw=point["championMw"],
                                  served=point["candidateMw"]))
     stats=score(rows)
     weekly._write(out/"departure-rows.json",rows)
     weekly._write(out/"departure.json",dict(
-        scope="retrospective W shadow, Git availability only; legacy=D0 and served=simulated W",
+        scope="Git availability only; legacy=before W, served=simulated W, issuedMw=actual main point",
         model=replay.dp.MODEL,dataSha=tip,trainingTree=replay.TRAINING_TREE,labelSha=label_sha,
         hashes={j:hashlib.sha256(b.model_to_string().encode()).hexdigest() for j,b in model.boosters.items()},
         exclusions=missing,**stats))

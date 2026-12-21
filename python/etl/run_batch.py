@@ -601,7 +601,7 @@ def build_forecast_json(
     return payload
 
 
-def _load_existing_forecast(out_dir: Path, d: date, *, reference=False, baseline=False) -> tuple[list[HourlyForecast], str | None]:
+def _load_existing_forecast(out_dir: Path, d: date, *, reference=False, baseline=False, winter=False) -> tuple[list[HourlyForecast], str | None]:
     """Load an already-published forecast for d, if it exists.
 
     Daily ETL runs after the operating day has finished.  If a forecast JSON was
@@ -621,6 +621,9 @@ def _load_existing_forecast(out_dir: Path, d: date, *, reference=False, baseline
         elif baseline:
             from python.forecast.d0_refit import baseline_rows
             series = baseline_rows(data)
+        elif winter:
+            from python.forecast.d0_tracking import winter_rows
+            series = winter_rows(data)
         result = [
             HourlyForecast(
                 ts=pt["ts"],
@@ -1966,6 +1969,7 @@ def _extend_cache_with_forecast_weather(cache: pd.DataFrame, days: int = 3) -> p
     try:
         from python.etl.fetch_weather import fetch_forecast_temps
         weather = fetch_forecast_temps(days=days)
+        weather_received = ts_now()
     except Exception as e:
         print(f"[WARN] Forecast weather fetch failed: {e}", file=sys.stderr)
         return cache
@@ -2015,7 +2019,9 @@ def _extend_cache_with_forecast_weather(cache: pd.DataFrame, days: int = 3) -> p
             new_rows[col] = _cache_default_value(col)
 
     result = pd.concat([result[_CACHE_COLS], new_rows[_CACHE_COLS]], ignore_index=True)
-    return result.sort_values("ts").reset_index(drop=True)
+    result = result.sort_values("ts").reset_index(drop=True)
+    result.attrs["weatherResponseAt"] = weather_received
+    return result
 
 
 def _bounded_float(value, default: float, min_value: float | None = None) -> float:
@@ -2831,6 +2837,7 @@ def _write_forecast_snapshot(
     subhour: dict | None = None,
     h1_weather: pd.DataFrame | None = None,
     published: dict | None = None,
+    tracking_times: tuple | None = None,
 ) -> Path | None:
     snapshot_config = _forecast_snapshot_config(config)
     if not snapshot_config["enabled"] or not forecasts:
@@ -2950,6 +2957,12 @@ def _write_forecast_snapshot(
             regular(out_dir, forecast_json, snapshot, weather=h1_weather)
         except Exception as exc:
             print(f"[WARN] Optional next-hour issue skipped: {type(exc).__name__}", file=sys.stderr)
+        if os.environ.get("TGEMS_TRACK_SHADOW") == "1":
+            try:
+                from python.forecast.tracking_shadow import record
+                record(out_dir, forecast_json, snapshot, h1_weather, tracking_times)
+            except Exception as exc:
+                print(f"[WARN] Tracking shadow skipped: {type(exc).__name__}", file=sys.stderr)
     _prune_forecast_snapshots(
         out_dir,
         current_date,
@@ -3431,13 +3444,13 @@ def _apply_intraday_residual_correction(
     config: dict,
     cache: pd.DataFrame | None = None,
     stage_forecasts: dict[str, list[HourlyForecast]] | None = None,
-    *, staged: list | None = None, reference: bool = False, baseline: bool = False,
+    *, staged: list | None = None, reference: bool = False, baseline: bool = False, winter: bool = False,
 ) -> tuple[list[HourlyForecast], str]:
     """Adjust the remaining hours of today's forecast using observed residuals."""
     actual_series = _load_actual_series(out_dir, target_date)
     previous_actual_series = _load_actual_series(out_dir, target_date - timedelta(days=1))
     previous_forecasts, _ = _load_existing_forecast(
-        out_dir, target_date - timedelta(days=1), reference=reference, baseline=baseline)
+        out_dir, target_date - timedelta(days=1), reference=reference, baseline=baseline, winter=winter)
     inference_features = None
     if cache is not None and not cache.empty:
         try:
@@ -3576,11 +3589,12 @@ def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, p
     active = (os.environ.get("TGEMS_D0_REFIT") == "1" and preserve
               and today >= refit.FIRST_DAY and "raw_lgbm" in control.stages)
 
-    def correct(build, reference=False, *, refit_control=False):
+    def correct(build, reference=False, *, refit_control=False, winter=False):
         diagnostics = []
         points, name = _apply_intraday_residual_correction(
             out_dir, today, build.forecasts, build.model_name, config, cache,
             stage_forecasts=build.stages, staged=diagnostics, reference=reference, baseline=refit_control,
+            winter=winter,
         )
         return points, name, diagnostics
 
@@ -3619,7 +3633,7 @@ def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, p
             if refit.winter.enabled(today):
                 try:
                     heat = pipeline(refit.winter.load(config))
-                    adjusted = correct(heat)
+                    adjusted = correct(heat, winter=True)
                     if not adjusted[2]:
                         raise ValueError("winter_diagnostics")
                     stamp = ts_now()
@@ -3628,6 +3642,15 @@ def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, p
                     result = render(adjusted, stamp, challenger=True, winter=True)
                     refit.attach(result[2], reference, stamp, frozen, baseline=paired)
                     chosen, diagnostics, selected = heat, adjusted[2], result
+                    try:
+                        from python.forecast import d0_tracking
+                        selected, tracked = d0_tracking.serve(
+                            out_dir, result, diagnostics[0], cache,
+                            enabled=os.environ.get("TGEMS_D0_W") == "1")
+                        diagnostics = [tracked]
+                    except Exception as exc:
+                        result[2]["d0Fallback"] = dict(version="T+W/1", reason=type(exc).__name__)
+                        print(f"[WARN] W skipped; retaining T: {type(exc).__name__}", file=sys.stderr)
                 except Exception as exc:
                     winter_failure = type(exc).__name__
                     print(f"[WARN] Winter forecast unavailable: {winter_failure}; retaining refit", file=sys.stderr)
@@ -4040,6 +4063,7 @@ def _run_status_only(
         fallback_through=today - timedelta(days=1),
     )
     forecast_weather_cache = _extend_cache_with_forecast_weather(observed_cache, days=3)
+    weather_received = forecast_weather_cache.attrs.pop("weatherResponseAt", None)
     extended_cache = _apply_weather_forecast_bias_correction(forecast_weather_cache, config)
 
     forecaster = _try_load_lgbm(out_dir)
@@ -4050,6 +4074,7 @@ def _run_status_only(
     same_regime_calibrator = _make_same_regime_calibrator(config, out_dir)
 
     extended_with_actuals = extended_cache
+    tracking_times = (ts_now(), weather_received)
     tomorrow_with_lag_fallbacks = _inject_today_actuals(
         out_dir,
         today,
@@ -4110,6 +4135,7 @@ def _run_status_only(
         today_build.stages,
         today_build.metadata,
         subhour=subhour,
+        tracking_times=tracking_times,
         h1_weather=extended_with_actuals,
         published=today_payload,
     )
@@ -4363,6 +4389,7 @@ def main() -> None:
 
     # Today / tomorrow forecasts
     extended_with_actuals = extended_cache
+    tracking_times = (ts_now(), forecast_weather_cache.attrs.pop("weatherResponseAt", None))
     save_hourly_cache(out_dir, forecast_weather_cache)
     today_build = _build_forecast_pipeline(
         forecaster, extended_with_actuals, today, n_weeks, min_samples,
@@ -4394,7 +4421,9 @@ def main() -> None:
         True,
         today_build.stages,
         today_build.metadata,
+        h1_weather=extended_with_actuals,
         published=today_payload,
+        tracking_times=tracking_times,
     )
     _write_forecast_snapshot(
         out_dir,

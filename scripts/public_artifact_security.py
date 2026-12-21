@@ -118,6 +118,11 @@ def prepare(root: Path, *, pages: bool = False, worktree: bool = False) -> None:
         raise UnsafeArtifact("missing Pages entry point")
     scrub_legacy_status(root)
     if pages:
+        # The data branch is public. Do not ship the numeric research ledger with the UI.
+        ledger = root / "ops" / "d0-shadow"
+        if ledger.exists():
+            import shutil
+            shutil.rmtree(ledger)
         for name in DATA_BINARY:
             (root / name).unlink(missing_ok=True)
     check_tree(root, worktree=worktree, pages=pages)

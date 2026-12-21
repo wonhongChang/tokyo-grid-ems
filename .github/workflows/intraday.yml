@@ -48,6 +48,9 @@ jobs:
       TGEMS_H1_LEVEL: ${{ vars.TGEMS_H1_LEVEL }}
       TGEMS_D0_REFIT: ${{ vars.TGEMS_D0_REFIT }}
       TGEMS_D0_WINTER: ${{ vars.TGEMS_D0_WINTER }}
+      TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
+      TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
+      TGEMS_CRON: ${{ github.event.schedule }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
     environment:
       name: github-pages
@@ -221,6 +224,59 @@ jobs:
             echo "::warning::H1 audit failed; inspect archived attempts and receipts"
             exit 1
           }
+
+  tracking-audit:
+    needs: update-today
+    if: >-
+      !cancelled() && vars.TGEMS_TRACK_SHADOW == '1' &&
+      (github.event.schedule == '20 1 * * *' || github.event.schedule == '5 3 * * *')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Read shadow history and confirmed actuals
+        id: shadow-history
+        uses: actions/checkout@v6
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          ref: data
+          path: tracking-proof
+          fetch-depth: 700
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ops/d0-shadow/
+            /actual/
+            /.etl_state.json
+          persist-credentials: false
+      - name: Score pre-start shadows against confirmed targets
+        if: steps.shadow-history.outcome == 'success'
+        id: tracking-score
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m scripts.tracking_monitor tracking-proof "$RUNNER_TEMP/tracking.json"
+      - uses: actions/upload-artifact@v5
+        if: steps.tracking-score.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: tracking-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tracking.json
+          retention-days: 60
+      - name: Flag incomplete evidence
+        if: steps.shadow-history.outcome == 'failure' || steps.tracking-score.outcome == 'failure'
+        run: |
+          echo "::error::Tracking history or scoring unavailable; do not promote."
+          exit 1
 
   recover:
     needs: update-today
