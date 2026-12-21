@@ -92,7 +92,15 @@ def test_all_pages_paths_use_same_attempt_and_gate_before_deploy(workflow):
         assert 'scripts/pages_release.py fence "$RESTORED_DATA_SHA"' in push
         assert 'test "$(git rev-parse HEAD^)" = "$RESTORED_DATA_SHA"' in push
         assert '--force-with-lease=refs/heads/data:$RESTORED_DATA_SHA' in push
-    upload, wait, deploy, ack = job["steps"][-4:]
+    steps = job["steps"]
+    if workflow == "intraday":
+        audit = steps[-1]
+        assert audit["name"] == "Audit archived H1 receipts and previous finalized targets"
+        assert "steps.deploy.outcome == 'success'" in audit["if"]
+        assert audit["continue-on-error"] is True
+        assert audit["run"].startswith("python -m scripts.hourly_level_monitor web/public")
+        steps = steps[:-1]
+    upload, wait, deploy, ack = steps[-4:]
     assert upload["uses"] == "actions/upload-pages-artifact@v5"
     assert upload["with"]["name"] == wait["env"]["PAGES_ARTIFACT_NAME"] == deploy["with"]["artifact_name"]
     assert "github.run_attempt" in upload["with"]["name"]
