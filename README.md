@@ -14,7 +14,9 @@ On **Today**, the blue line is the production model’s forecast (the **Champion
 
 *December 12, 2026 (JST). The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
 
-The same-day curve (D0) uses LightGBM trained through November 22, 2026. A [winter trial](docs/en/model-operations-spec.md) tests whether changes in temperature help predict electricity demand on cold days. In a 27-day replay, mean absolute error fell from 1,017.76 to 960.82 MW, but only 13 days improved. These are historical results, not a live performance claim. The day-ahead model (D-1) is unchanged.
+From December 21, 2026 through February 28, 2027, the **same-day forecast** (D0) uses a [winter LightGBM model](docs/en/model-operations-spec.md) that accounts for how temperature changes affect electricity use for heating. Each time we publish the winter forecast (T), we save the standard forecast (B) from the same run for comparison. The day-ahead model (D-1) is unchanged.
+
+**Historical replay, not live results.** Both models were trained on data through November 22, 2026. In a 27-day replay, mean absolute error was 1,017.76 MW for the standard model and 960.82 MW for the winter model. The winter model had a lower error on only 13 of those days.
 
 The **Next-hour forecast** (H1) is separate from the daily curve. On eligible regular intraday runs, SD-Pulse-L/1 uses recent five-minute TEPCO readings to predict average demand for the next full hour. If the inputs or prediction fail checks, the original SD-H1-P50 takes over. We compare the last H1 issue confirmed before each target hour with the original H1 and **the Champion from that run**, against the same observed demand.
 
@@ -47,6 +49,7 @@ The status bar separates the **public data update time** from the **last day wit
 | Extract, transform, load (ETL) | A Windows host runs Docker to refresh finalized history from TEPCO’s monthly ZIP files. Python and pandas prepare demand and JMA weather data, with Open-Meteo for supplementary humidity and history. |
 | Forecasting and alerts | LightGBM predicts hourly demand, with a statistical fallback. Intraday corrections use recent errors. Rules flag demand spikes, drops, drift and reserve conditions. |
 | Intraday updates and delivery | GitHub Actions refreshes the intraday CSV and forecasts for today and tomorrow. GitHub Pages serves JSON from the `data` branch and the React/Vite dashboard without an inference API server. |
+| Additional update trial | The preview scheduled for 14:20 JST uses the same model as the last published same-day forecast to test whether fresher inputs improve accuracy. It does not update the public chart. |
 | Deployment recovery | If Pages fails after a successful data push, automatic recovery checks the latest eligible revision and redeploys without recomputing forecasts. |
 | Daily reports | Python calculates the metrics and writes all three languages. GPT-6 Luna can select evidence for Python to verify. |
 | Independent evaluation | The Review Bundle organizes issue-time evidence. Replay reconstructs past runs, while isolated shadow evaluation tests alternatives without changing published forecasts. |
@@ -200,6 +203,8 @@ Backtest, replay, and promotion artifacts are documented in the [model operation
 | 2026-11-26 | Introduced multilingual v8 Ops Reports. |
 | 2026-11-28 – 29 | Added automatic Pages recovery, separate H1 forecasts and hourly error charts in the Ops Report. |
 | 2026-12-12 | Made the model forecast visible by default and TEPCO an optional comparison. |
+| 2026-12-21 | Added five-minute TEPCO readings to the next-hour forecast, with the original H1 model as a fallback. |
+| 2026-12-21 | Deployed a winter model for same-day forecasts and kept the retrained standard model for comparison and rollback. |
 
 [Model improvement archive](docs/en/model-improvements/README.md) · [Model review archive](docs/en/model-reviews/README.md)
 

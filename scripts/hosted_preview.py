@@ -46,6 +46,50 @@ def site_view(day):
         return {"unavailable":type(exc).__name__}
 
 
+def comparison14_exclusion(record, actual, env):
+    """Check the private pair only. A match is not a release permit or a score."""
+    before, after = record["siteBefore"], record["siteAfter"]
+    marker = before.get("marker")
+    base, preview, r = record["dataBaseline"], record["preview"], record["receipt"]
+    if (env.get("GITHUB_EVENT_NAME") != "schedule" or env.get("GAP_CRON") != "20 5 * * *"
+            or record["attempt"] != "1" or env.get("GITHUB_REF") != "refs/heads/main"):
+        return "not_first_scheduled_run"
+    if (not isinstance(marker, dict) or marker.get("schema") != 1 or "gap14" in marker
+            or marker.get("data") != record["baseSha"] or marker.get("code") != record["codeSha"]
+            or marker != after.get("marker") or not before.get("sha256")
+            or before["sha256"] != after.get("sha256") or before.get("forecast") != base):
+        return "unverified_public_baseline"
+    if (r["baseSha"] != record["baseSha"] or r["date"] != record["date"] or r["slot"] != 14
+            or r["forecastHash"] != sd.digest(preview) or r["actualHash"] != sd.digest(actual)
+            or preview["series"][:15] != base["series"][:15]):
+        return "receipt_or_history_mismatch"
+    if (len(actual) != 24 or any(p.get("actualSource") != "observed" or p.get("actualMw") is None
+                                 for p in actual[:14])):
+        return "incomplete_actuals"
+    # The name can gain/lose the intraday-residual suffix as new observations arrive.
+    identity = ("version", "trainingCutoff", "contract", "nWeeks")
+    for doc in (base, preview):
+        bands = doc.get("intervalCalibration") or {}
+        if (doc["date"] != record["date"] or doc.get("availability") != "ok"
+                or any(doc["model"].get(k) != base["model"].get(k) for k in identity)
+                or doc["model"].get("artifactSha256") != r["model"]
+                or doc.get("servingPolicyFingerprint") != r["policy"]
+                or bands.get("artifactSha256") != r["model"]
+                or bands.get("servingPolicyFingerprint") != r["policy"]):
+            return "model_or_interval_mismatch"
+    if preview["intervalCalibration"].get("issuedAt") != r["statusAt"]:
+        return "issue_mismatch"
+    times = [base["intervalCalibration"]["issuedAt"], before["receivedAt"], r["receivedAt"],
+             r["weatherCheckedAt"], r["statusAt"], after["receivedAt"], record["completedAt"]]
+    clocks = [datetime.fromisoformat(s) for s in times]
+    if (any(t.tzinfo is None or str(t.date()) != record["date"]
+            or t.utcoffset() != t.astimezone(sd.src.JST).utcoffset() for t in clocks)
+            or clocks != sorted(clocks) or clocks[0].hour != 13 or clocks[-1].hour != 14
+            or any(t.hour != 14 or not 20 <= t.minute < 45 for t in clocks[2:5])):
+        return "outside_comparison_window"
+    return None
+
+
 def run(base, out):
     if out.exists() or base.resolve() in out.resolve().parents:
         raise ValueError("require new output outside source")
@@ -82,10 +126,17 @@ def run(base, out):
                 record["siteBefore"] = before
                 record["siteAfter"] = {k:v for k,v in after.items() if k!="forecast"}
     record["completedAt"] = now().isoformat()
+    if start.hour == 14 and not limited and record["status"] == "changed":
+        actual = sd.read(delta/"actual"/f"{day}.json")["series"]
+        reason = comparison14_exclusion(record, actual, os.environ)
+        record["comparison14"] = dict(firstTargetHour=15, baselineHash=sd.digest(record["dataBaseline"]),
+                                      eligible=reason is None, exclusion=reason)
+        if reason:
+            record["siteComparison"] = "unavailable"
     sd.write(out/"evidence.json", record)
     if limited and gap14.enabled(os.environ, now()):
         gap14.package(out, record, os.environ)
-    print(json.dumps({k:record.get(k) for k in ("run","baseSha","status","siteComparison","completedAt")}))
+    print(json.dumps({k:record.get(k) for k in ("run","baseSha","status","siteComparison","comparison14","completedAt")}))
 
 
 if __name__ == "__main__":

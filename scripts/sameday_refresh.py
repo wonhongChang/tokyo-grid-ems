@@ -19,10 +19,11 @@ from python.etl import run_batch as rb
 from python.etl.fetch_today import parse_hourly
 from python.forecast.feature_builder import build_inference_features
 from python.etl import fetch_today as src
+from python.forecast import d0_refit
 from scripts.pages_release import oid, plain_git_tree
 
 HOURS = {2, 4, 14, 16, 18, 20, 22}
-CHAMPION = "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
+CHAMPION = d0_refit.REFERENCE
 
 
 def read(p):
@@ -79,13 +80,48 @@ def frame_key(frame):
     ).hexdigest()
 
 
-def key(rows, features, policy):
+def preview_artifact(inc, hour, *, prestart_only):
+    """Follow the served model at 14 JST, not the current switches or its controls."""
+    artifact = inc["model"]["artifactSha256"]
+    if "d0Refit" in inc:
+        if prestart_only:
+            raise ValueError("public trial not approved for refit")
+        d0_refit.reference_rows(inc)
+        if inc["d0Refit"]["issuedAt"] != inc["intervalCalibration"]["issuedAt"]:
+            raise ValueError("refit issue clock mismatch")
+    elif artifact != CHAMPION:
+        raise ValueError("unknown or unproven D0 model")
+    elif "d0Carry" in inc:
+        d0_refit.legacy_rows(inc)
+    # Other research slots retain the original experiment, including its weights.
+    return artifact if hour == 14 else CHAMPION
+
+
+def load_preview_model(base, cfg, artifact):
+    if artifact == d0_refit.ARTIFACT:
+        return d0_refit.load(cfg, base)
+    if hashlib.sha256((base / ".lgbm_model.pkl").read_bytes()).hexdigest() != CHAMPION:
+        raise ValueError("untrusted model artifact")
+    if artifact == d0_refit.winter.ARTIFACT:
+        return d0_refit.winter.load(cfg)
+    if artifact != CHAMPION:
+        raise ValueError("unsupported preview model")
+    model = rb._try_load_lgbm(base)
+    if model is None:
+        raise ValueError("model unavailable; no fallback or training")
+    return model
+
+
+def key(rows, features, policy, artifact=CHAMPION, *, cache=None, day=None):
     # Only observations and actual inference inputs justify an extra prediction.
     # Standalone reserve/usage/TEPCO-reference changes belong to the regular ETL.
     observed = [
         [p["ts"], p["actualMw"]] for p in rows if p.get("actualSource") == "observed"
     ]
-    return digest([policy, CHAMPION, frame_key(features), observed])
+    if artifact == d0_refit.winter.ARTIFACT:
+        heat = d0_refit.winter._heat_features(day, cache)
+        features = pd.concat([features.reset_index(drop=True), heat], axis=1)
+    return digest([policy, artifact, frame_key(features), observed])
 
 
 def unchanged(old, current, receipt, baseline, forecast, status):
@@ -144,19 +180,11 @@ def compute(
     f = f"{day}.json"
     status = read(base / "status.json")
     inc = read(base / "forecast" / f)
-    # The separate preview experiment remains on its original weights.
-    # Its old public permit must never cross a D0 model transition.
-    expected = CHAMPION
-    if "d0Refit" in inc:
-        from python.forecast import d0_refit
-        d0_refit.reference_rows(inc)
-        if prestart_only:
-            raise ValueError("public trial not approved for refit")
-        expected = inc["model"]["artifactSha256"]  # pinned by reference_rows
+    artifact = preview_artifact(inc, received.hour, prestart_only=prestart_only)
     if (
         status["today"]["date"] != ds
         or inc.get("date") != ds
-        or inc["model"].get("artifactSha256") != expected
+        or inc.get("availability") != "ok"
     ):
         raise ValueError("rollover or champion mismatch")
     policy = rb.serving_policy_fingerprint(cfg)
@@ -206,6 +234,7 @@ def compute(
             orig["series"],
             build_inference_features(prev, day, cfg, include_context=True),
             policy,
+            artifact, cache=prev, day=day,
         )
         write(scratch / "actual" / f, {**orig, "series": rows})
         observed = rb._inject_today_actuals(
@@ -242,7 +271,7 @@ def compute(
             raise ValueError("input clock or expired slot")
         effective = rb._apply_weather_forecast_bias_correction(display, cfg, now=issue)
         fr = build_inference_features(effective, day, cfg, include_context=True)
-        ink = key(rows, fr, policy)
+        ink = key(rows, fr, policy, artifact, cache=effective, day=day)
         rpath = base / "ops" / "same_day" / "latest.json"
         receipt = read(rpath) if rpath.exists() else {}
         alerts_path = base / "alerts" / f
@@ -255,14 +284,7 @@ def compute(
             old, ink, receipt, inc.get("availability") == "ok", inc, status
         ):
             return "no_change"
-        if (
-            hashlib.sha256((base / ".lgbm_model.pkl").read_bytes()).hexdigest()
-            != CHAMPION
-        ):
-            raise ValueError("untrusted model artifact")
-        model = rb._try_load_lgbm(base)
-        if model is None:
-            raise ValueError("model unavailable; no fallback or training")
+        model = load_preview_model(base, cfg, artifact)
         ff = cfg["forecast"]
         built = rb._build_forecast_pipeline(
             model,
@@ -288,14 +310,17 @@ def compute(
             cfg,
             effective,
             stage_forecasts=built.stages,
-            reference=True,
+            reference=artifact == CHAMPION,
+            baseline=artifact == d0_refit.ARTIFACT,
         )
         diagnostic = read(
             scratch / "reports" / "internal" / "operational-calibration" / f
         )
         if len(diagnostic["hourlyDiagnostics"]) != 24:
             raise ValueError("missing native correction")
-        fc, name = rb._freeze_observed_forecast_hours(scratch, day, fc, name, True, reference=True)
+        # Yesterday's residuals use the model's own history. Today's locked
+        # hours always belong to the published curve, even after rollback.
+        fc, name = rb._freeze_observed_forecast_hours(scratch, day, fc, name, True)
         generated = clock().astimezone(src.JST)
         if generated.date() != day or generated.hour != issue.hour:
             raise ValueError("slot expired")
@@ -307,10 +332,16 @@ def compute(
             out_dir=History(base, scratch, day),
             generated_at=generated.isoformat(),
             preserve_observed_bands=True,
+            d0_refit=artifact != CHAMPION,
+            winter=artifact == d0_refit.winter.ARTIFACT,
         )
-        if len(pred["series"]) != 24 or pred["model"].get("artifactSha256") != CHAMPION:
+        if len(pred["series"]) != 24 or pred["model"].get("artifactSha256") != artifact:
             raise ValueError("bad forecast")
-        if prestart_only:
+        if artifact != CHAMPION:
+            # Identity was verified above. Never copy another issue's paired series.
+            pred["model"].update(version=inc["model"]["version"],
+                                 trainingCutoff=inc["model"]["trainingCutoff"])
+        if prestart_only or received.hour == 14:
             # The next regular run freezes newly observed rows. Keep the *prior*
             # pre-start vintage for the in-progress hour, including both bands.
             if generated.hour != 14 or not received <= issue <= generated:
@@ -347,7 +378,7 @@ def compute(
             display_cache=display,
         )["today"]
         stamp = generated.isoformat()
-        if prestart_only:
+        if prestart_only or received.hour == 14:
             today_summary["forecastBuiltAt"] = stamp
         newstatus = {**status, "today": today_summary, "lastUpdatedAt": stamp}
         receipt = dict(
@@ -362,7 +393,7 @@ def compute(
             inputKey=ink,
             forecastHash=digest(pred),
             actualHash=digest(rows),
-            model=CHAMPION,
+            model=artifact,
             policy=policy,
         )
         payload = {
