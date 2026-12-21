@@ -2,6 +2,7 @@
 from datetime import date, datetime, timedelta
 import json
 import os
+from pathlib import Path
 import subprocess
 
 import pytest
@@ -88,6 +89,19 @@ def test_attested_issues_and_confirmed_scores(tmp_path):
     git(tmp_path, "commit", "-qam", "non-append")
     with pytest.raises(ValueError, match="append-only"):
         ev.evidence(tmp_path)
+
+
+def test_deployment_boundary_does_not_mask_real_losses(tmp_path):
+    git(tmp_path, "init", "-q")
+    save(tmp_path / ".etl_state.json", {"okDates":[]})
+    folder = tmp_path / "forecast_snapshots" / str(ev.FIRST)
+    for issue_time in ("00-15-10", "01-25-24", "01-46-06", "03-20-00"):
+        save(folder / f"{ev.FIRST}T{issue_time}-09-00.json", {"stamp":issue_time})
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "deployment boundary")
+    result = ev.report(tmp_path, ev.FIRST)
+    assert len(result["beforeCapture"]) == 2
+    assert sorted(Path(r["path"]).name[11:19] for r in result["missingReceipts"]) == ["01-46-06","03-20-00"]
 
 
 def test_paired_warning_and_coverage():

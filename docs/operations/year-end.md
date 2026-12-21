@@ -28,6 +28,8 @@ Exception carries use the previous committed control where available. A cold sta
 
 ## Reading the automatic evaluation
 
+The comparison ledger went live on December 22 after 01:46:06 JST (release 708830f084). Earlier same-day snapshots remain in `beforeCapture`, not `missingReceipts`. The clock boundary is fixed independently of the first successful pair. March 1–7 is for delayed confirmations only, not new winter issues.
+
 After the scheduled 10:20 and 12:05 JST intraday runs (or manual dispatch), the read-only [tracking audit job](../../.github/workflows/intraday.yml) scores the data branch independently of publication. Look for `forecast-audit-<run>-<attempt>` in Actions, retained for 60 days. The winter comparison targets end February 28. The scoring step ends March 7, allowing late confirmations. No laptop session, separate scheduler or approval automation is needed.
 
 1. Check `dataSha`, `origins`, `coverage`, `counts` and `missingReceipts` first. The scorer checks the record digest, the original snapshot Git blob added in the same commit, append-only history and input clocks. A target must start strictly after generation, sealing **and** the first Git addition. Git time does not prove Pages visibility. A shallow boundary, later edit, missing receipt or delayed commit cannot be repaired by using a newer forecast.

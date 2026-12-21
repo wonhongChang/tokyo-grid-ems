@@ -15,6 +15,8 @@ from python.forecast.hourly_next import JST, moment
 from scripts.tracking_monitor import truth
 
 FIRST = date(2026, 12, 22)
+# Rollout commit 708830f084. Do not infer activation from the first successful pair.
+ACTIVATION = datetime(2026, 12, 22, 1, 46, 6, tzinfo=JST)
 LAST = audit.refit.winter.LAST_DAY
 PHASES = {
     "slowdown": (audit.START, date(2026, 12, 29)),
@@ -275,9 +277,17 @@ def report(root, as_of):
                 groups[version].extend((day, h, t, actual[h], curves) for h in targets)
         coverage[str(day)] = dict(confirmed=bool(actual), counts=dict(status))
         counts.update(status)
-    missing = [dict(commit=sha, path=path) for (sha, d, ident), path in snapshots.items()
-               if (sha, d, ident) not in used and str(FIRST) <= d <= str(stop)
-               and (audit.START.isoformat() <= d <= audit.END.isoformat() or Path(path).name.startswith(d+"T"))]
+    missing, earlier = [], []
+    for key, path in snapshots.items():
+        sha, d, _ = key
+        if key in used or not str(FIRST) <= d <= str(stop):
+            continue
+        filename = Path(path).name
+        if not (str(audit.START) <= d <= str(audit.END) or filename.startswith(d+"T")):
+            continue
+        # The filename records the JST origin, independent of Git push latency.
+        target = earlier if filename[:19] < ACTIVATION.strftime("%Y-%m-%dT%H-%M-%S") else missing
+        target.append(dict(commit=sha, path=path))
     scores = []
     for (horizon, base, candidate, a, b, cal, served), rows in groups.items():
         scores.append(dict(horizon=horizon, base=base, candidate=candidate, baseVersion=a,
@@ -286,7 +296,8 @@ def report(root, as_of):
     if head != subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip():
         raise ValueError("checkout changed during audit")
     return dict(asOf=str(as_of), dataSha=head, origins=receipts, counts=dict(counts), coverage=coverage,
-                missingReceipts=missing, confirmed=demand(actuals), scores=scores,
+                captureFrom=ACTIVATION.isoformat(), beforeCapture=earlier, missingReceipts=missing,
+                confirmed=demand(actuals), scores=scores,
                 milestones=milestones(scores, actuals, as_of),
                 intervalNote="Calendar and NY estimates shift the published bands, not independent intervals.")
 
