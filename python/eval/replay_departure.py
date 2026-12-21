@@ -94,7 +94,9 @@ def replay(model: dp.Model, published: datetime, snapshot: dict, native: dict,
     control = dict(points)
     if "tracking" in native["model"]:
         from ..forecast.d0_tracking import winter_rows
-        baseline = winter_rows(native)
+        from ..forecast import d0_long
+        baseline = (d0_long.own(native) if native["model"]["artifactSha256"] == d0_long.winter.LONG
+                    else winter_rows(native))
         control = {h: baseline[h]["forecastMw"] for h in points}
     estimates = dp.predict(model, issued, obs, history, control)
     return {

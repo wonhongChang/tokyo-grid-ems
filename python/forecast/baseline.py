@@ -6,11 +6,7 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-try:
-    import jpholiday
-    _JPHOLIDAY_AVAILABLE = True
-except ImportError:
-    _JPHOLIDAY_AVAILABLE = False
+from .business_calendar import nonworking as _is_holiday_or_weekend, public_holiday as _is_holiday
 
 JST = ZoneInfo("Asia/Tokyo")
 
@@ -21,14 +17,6 @@ _HOLIDAY_SEASON_DAYS = 30
 _WEEKDAY_SEASON_DAYS = 28  # ±4 weeks year-over-year window for regular weekday matching
 
 
-def _is_holiday(d: date) -> bool:
-    if not _JPHOLIDAY_AVAILABLE:
-        return False
-    return bool(jpholiday.is_holiday(d))
-
-
-def _is_holiday_or_weekend(d: date) -> bool:
-    return d.weekday() >= 5 or _is_holiday(d)
 
 
 @dataclass
@@ -119,8 +107,7 @@ def _select_training_rows(
     ]
 
     combined = pd.concat([recent, yoy]).drop_duplicates(subset=["ts"])
-    if _JPHOLIDAY_AVAILABLE:
-        combined = combined[~combined["ts"].dt.date.apply(_is_holiday)]
+    combined = combined[~combined["ts"].dt.date.apply(_is_holiday)]
     return combined
 
 

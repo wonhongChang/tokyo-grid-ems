@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-import jpholiday
+from .business_calendar import nonworking
 import numpy as np
 
 MODEL = "SD-Pulse-L/1"
@@ -30,7 +30,7 @@ def load_level():
 
 def _estimate(artifact, day, y, temp, slot, latest, partial):
     m = len(y)
-    work = int(day.weekday() < 5 and not jpholiday.is_holiday(day))
+    work = int(not nonworking(day))
     bank = artifact["banks"].get(f"{m}:{work}")
     if not bank or len(bank["centers"]) < 6:
         raise ValueError("level_unsupported")

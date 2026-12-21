@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 
-import jpholiday
+from python.forecast.business_calendar import default_off
 import numpy as np
 import pandas as pd
 
@@ -55,7 +55,7 @@ def timestamp(value):
 
 
 def non_business(day):
-    return int(day.weekday() >= 5 or bool(jpholiday.is_holiday(day)))
+    return int(default_off(day))
 
 
 def stage(row, name):

@@ -28,12 +28,8 @@ TIME_BANDS: tuple[tuple[str, int, int], ...] = (
 
 
 def _is_non_business_day(target: date) -> bool:
-    try:
-        import jpholiday
-
-        return target.weekday() >= 5 or bool(jpholiday.is_holiday(target))
-    except ImportError:
-        return target.weekday() >= 5
+    from python.forecast.business_calendar import nonworking
+    return nonworking(target)
 
 
 def _observed_mask(cache: pd.DataFrame) -> pd.Series:

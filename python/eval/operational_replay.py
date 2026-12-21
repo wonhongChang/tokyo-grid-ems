@@ -95,12 +95,8 @@ def _latest_calibration_snapshot(out_dir: Path, target: date) -> dict | None:
 
 
 def _is_non_business_day(target: date) -> bool:
-    try:
-        import jpholiday
-
-        return target.weekday() >= 5 or bool(jpholiday.is_holiday(target))
-    except ImportError:
-        return target.weekday() >= 5
+    from python.forecast.business_calendar import nonworking
+    return nonworking(target)
 
 
 def _stage_rows(snapshot: dict | None) -> dict[str, dict[int, float]]:

@@ -105,6 +105,8 @@ def load_preview_model(base, cfg, artifact):
         raise ValueError("untrusted model artifact")
     if artifact == d0_refit.winter.ARTIFACT:
         return d0_refit.winter.load(cfg)
+    if artifact == d0_refit.winter.LONG:
+        return d0_refit.winter.load(cfg, long_window=True)
     if artifact != CHAMPION:
         raise ValueError("unsupported preview model")
     model = rb._try_load_lgbm(base)
@@ -119,7 +121,7 @@ def key(rows, features, policy, artifact=CHAMPION, *, cache=None, day=None):
     observed = [
         [p["ts"], p["actualMw"]] for p in rows if p.get("actualSource") == "observed"
     ]
-    if artifact == d0_refit.winter.ARTIFACT:
+    if artifact in (d0_refit.winter.ARTIFACT, d0_refit.winter.LONG):
         heat = d0_refit.winter._heat_features(day, cache)
         features = pd.concat([features.reset_index(drop=True), heat], axis=1)
     return digest([policy, artifact, frame_key(features), observed])
@@ -315,6 +317,7 @@ def compute(
             reference=artifact == CHAMPION,
             baseline=artifact == d0_refit.ARTIFACT,
             winter=artifact == d0_refit.winter.ARTIFACT,
+            long_window=artifact == d0_refit.winter.LONG,
         )
         diagnostic = read(
             scratch / "reports" / "internal" / "operational-calibration" / f
@@ -337,6 +340,7 @@ def compute(
             preserve_observed_bands=True,
             d0_refit=artifact != CHAMPION,
             winter=artifact == d0_refit.winter.ARTIFACT,
+            long_window=artifact == d0_refit.winter.LONG,
         )
         if len(pred["series"]) != 24 or pred["model"].get("artifactSha256") != artifact:
             raise ValueError("bad forecast")
@@ -350,6 +354,8 @@ def compute(
             raise ValueError("invalid supplementary issue clock")
         first_target = generated.hour + 1
         tracking = inc.get("d0Refit", {}).get("tracking")
+        if artifact == d0_refit.winter.LONG:
+            tracking = inc["d0Refit"]["j10"]
         if tracking and tracking["status"].startswith("fallback"):
             raise ValueError("cannot isolate cadence after a W failure")
         if tracking and tracking["status"] != "off":
@@ -358,8 +364,8 @@ def compute(
                                        tw.inputs(read(scratch / "actual" / f), diagnostic, generated),
                                        effective)
             tw.overlay(pred, future, diagnostic)
-            pred["model"].update(tracking=mode, trackingPolicy=tw.POLICY)
-            diagnostic["tracking"] = dict(policy=tw.POLICY, status=mode)
+            pred["model"].update(tracking=mode, trackingPolicy=tracking["policy"])
+            diagnostic["tracking"] = dict(policy=tracking["policy"], status=mode)
         pred["series"][:first_target] = inc["series"][:first_target]
         pred["intervalCalibration"]["preservedThroughHour"] = generated.hour
         write(scratch / "forecast" / f, pred)

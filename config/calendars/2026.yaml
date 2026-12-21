@@ -1,0 +1,21 @@
+schema_version: 1
+year: 2026
+timezone: Asia/Tokyo
+# Operator scenarios for comparison, not nationwide closure declarations.
+overrides:
+  - date: "2026-12-30"
+    day_type: shutdown
+    name: 年末休業見込み
+    reason: 企業の年末休業を想定した比較用の予定です。
+    source: operator
+    display:
+      ko: {name: 연말 휴업 예상, reason: 기업의 연말 휴업을 가정한 비교 일정입니다.}
+      en: {name: Possible year-end closure, reason: Scenario for businesses closing for the New Year.}
+  - date: "2026-12-31"
+    day_type: shutdown
+    name: 大晦日の休業見込み
+    reason: 大晦日に企業活動が縮小すると仮定しています。
+    source: operator
+    display:
+      ko: {name: 연말 마지막 날 휴업 예상, reason: 연말 마지막 날의 기업 활동 감소를 가정합니다.}
+      en: {name: Possible New Year's Eve closure, reason: Scenario for reduced business activity on New Year's Eve.}

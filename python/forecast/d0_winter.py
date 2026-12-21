@@ -23,6 +23,10 @@ LAST_DAY = date(2027, 2, 28)
 WEIGHTS = Path(__file__).with_name("d0-heat-20261122.joblib.gz")
 COMPRESSED = "2a1311adbbcd1babc76bf81e6d310aa722b8a91df2ce971a885a35901b62660d"
 ARTIFACT = "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b"
+LONG = "e7cfc9dd8fc42b336070426d6eaabe11993fd6db6a871a2f47c16dbf80070f06"
+LONG_VERSION = "v14-r2-d0-j10-20261122"
+LONG_WEIGHTS = WEIGHTS.with_name("d0-j10-20261122.joblib.gz")
+LONG_PACKED = "ddc123858de10ccff41239501b11dc5012c4497acb74b872b5d4a58e7490c9c1"
 
 _BASE = [c for c in FEATURE_COLS if not any(
     term in c for term in ("humidity", "discomfort", "apparent")
@@ -82,7 +86,7 @@ class _WinterPredictor:
         return self.model._predict_from_features(day, cache, matrix)
 
 
-def load(config: dict) -> _WinterPredictor:
+def load(config: dict, *, long_window=False) -> _WinterPredictor:
     import joblib
     from python.eval.model_validation import config_fingerprint
     from .d0_refit import CONTRACT
@@ -90,11 +94,11 @@ def load(config: dict) -> _WinterPredictor:
 
     if config_fingerprint(config) != CONTRACT or serving_policy_fingerprint(config) != POLICY:
         raise ValueError("winter_config_contract")
-    packed = WEIGHTS.read_bytes()
-    if hashlib.sha256(packed).hexdigest() != COMPRESSED:
+    packed = (LONG_WEIGHTS if long_window else WEIGHTS).read_bytes()
+    if hashlib.sha256(packed).hexdigest() != (LONG_PACKED if long_window else COMPRESSED):
         raise ValueError("winter_package")
     raw = gzip.decompress(packed)
-    if hashlib.sha256(raw).hexdigest() != ARTIFACT:
+    if hashlib.sha256(raw).hexdigest() != (LONG if long_window else ARTIFACT):
         raise ValueError("winter_artifact")
     model = joblib.load(io.BytesIO(raw))
     if (not isinstance(model, LGBMForecaster) or not model.is_compatible()

@@ -7,11 +7,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-try:
-    import jpholiday
-    _HAS_JPHOLIDAY = True
-except ImportError:
-    _HAS_JPHOLIDAY = False
+from . import business_calendar
 
 JST = ZoneInfo("Asia/Tokyo")
 
@@ -109,11 +105,11 @@ _DEFAULT_HUMIDITY_PCT = 65.0
 # ---------------------------------------------------------------------------
 
 def _is_holiday(d: date) -> bool:
-    return bool(jpholiday.is_holiday(d)) if _HAS_JPHOLIDAY else False
+    return business_calendar.public_holiday(d)
 
 
 def _is_nonworking(d: date) -> bool:
-    return d.weekday() >= 5 or _is_holiday(d)
+    return business_calendar.nonworking(d)
 
 
 def _last_biz_day(d: date) -> date | None:

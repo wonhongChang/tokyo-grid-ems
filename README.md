@@ -14,11 +14,11 @@ On **Today**, the blue line is the production model’s forecast (the **Champion
 
 *December 12, 2026 (JST). The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
 
-From December 21, 2026 through February 28, 2027, the **same-day forecast** (D0) uses a [winter LightGBM model](docs/en/model-operations-spec.md) that accounts for how temperature changes affect electricity use for heating. Each time we publish the winter forecast (T), we save the standard forecast (B) from the same run for comparison. The day-ahead model (D-1) is unchanged.
+The **same-day forecast** (D0) conditionally uses [J10+W](docs/en/model-operations-spec.md) from December 22, 2026 through February 28, 2027 (JST). J10 is a winter LightGBM model trained on ten years of data. Its predecessor T+W runs alongside it and remains the public forecast from December 28 through January 8. The day-ahead model (D-1) is unchanged.
 
-Once three completed hourly readings are available, the winter model can use recent demand to update the next few hours (T+W). It does not anticipate a cold morning before readings arrive. Five-minute tracking for the full curve is evaluated separately, not served.
+W uses the last three completed hours of demand to update the next few hours. It cannot anticipate a cold morning before those readings arrive. Five-minute tracking across the full curve (T+W+S) remains a separate, unpublished comparison.
 
-**Historical replay, not live results.** Both models were trained on data through November 22, 2026. In a 27-day replay, mean absolute error was 1,017.76 MW for the standard model and 960.82 MW for the winter model. The winter model had a lower error on only 13 of those days.
+**Historical replay, not live results.** On the same 6,090 predictions over 27 days, using operational input delays, mean absolute error fell from 930.18 MW (T+W) to 820.57 MW (J10+W). The total error added by revisions that made forecasts worse rose by 4.33%. [Winter rollout and rollback (Korean)](docs/operations/winter-release.md).
 
 The **Next-hour forecast** (H1) is separate from the daily curve. On eligible regular intraday runs, SD-Pulse-L/1 uses recent five-minute TEPCO readings to predict average demand for the next full hour. If the inputs or prediction fail checks, the original SD-H1-P50 takes over. We compare the last H1 issue confirmed before each target hour with the original H1 and **the Champion from that run**, against the same observed demand.
 
@@ -37,6 +37,7 @@ On December 11, TEPCO had the lower average error for the day. **Between 16:00 a
 | Tomorrow | Day-ahead hourly forecast and expected peak |
 | Validation | Daily accuracy trends, forecasts captured together at matched lead times, and historical backtests |
 | Ops Report | Demand changes, the largest misses, comparisons with the previous day and evidence for follow-up |
+| [Calendar](docs/operations/calendar-web.md) | Japanese public holidays, the model’s business-day flag and operator scenarios for comparison only (guide in Korean) |
 
 The status bar separates the **public data update time** from the **last day with finalized observations**. Today’s provisional readings can change.
 
@@ -207,6 +208,7 @@ Backtest, replay, and promotion artifacts are documented in the [model operation
 | 2026-12-12 | Made the model forecast visible by default and TEPCO an optional comparison. |
 | 2026-12-21 | Added five-minute TEPCO readings to the next-hour forecast, with the original H1 model as a fallback. |
 | 2026-12-21 | Deployed a winter model for same-day forecasts and kept the retrained standard model for comparison and rollback. |
+| 2026-12-22 | Introduced a conditional J10+W rollout with T+W as the year-end fallback and added a read-only calendar. |
 
 [Model improvement archive](docs/en/model-improvements/README.md) · [Model review archive](docs/en/model-reviews/README.md)
 

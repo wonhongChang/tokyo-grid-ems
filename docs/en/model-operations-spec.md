@@ -12,6 +12,8 @@ Architecture boundaries: [Production model design](lgbm-design.md) · [Read-only
 
 The standard same-day model (B) and its [winter variant (T)](lgbm-design.md) were trained through November 22, 2026. The original model (A) remains the day-ahead model and the reference input to H1. Only regular D0 runs from December 21, 2026 through February 28, 2027 (JST, inclusive) can select T. Both `TGEMS_D0_REFIT=1` and `TGEMS_D0_WINTER=1` are required in GitHub Actions and the Windows release overlay.
 
+**Conditional D0 rollout (J10+W/1).** J10 trained on 2016-11-23 through 2026-11-22. With `TGEMS_J10_MODE=live` and `TGEMS_D0_W=1`, eligible runs from 2026-12-22 through 2027-02-28 JST can serve J10 alongside a retained T+W control. From 2026-12-28 through 2027-01-08 inclusive, or if J10 checks fail, retain the T+W path. W applies only with eligible readings. T+W+S remains a shadow of T+W. For a J10-only rollback, set `TGEMS_J10_MODE=off` on GitHub and create `data/raw/.j10.disabled` on Windows. Leave W enabled. [Winter operations](../operations/winter-release.md) · [Calendar and evaluation-only overrides](../operations/calendar-web.md) (both in Korean).
+
 Each run checks the model files, configuration, inputs and 24 hourly points and intervals. If T fails validation, use B from the same run. If B fails, retain A. Never replace already observed hours or their intervals. T issues preserve B as `d0Refit.baselineSeries` and A as `d0Refit.referenceSeries`, separating the comparison from the H1 input. Interval calibration starts with prior issues and then uses each model's own errors.
 
 **Development replay, not observed service performance.** November 24 to December 20, 2026: 27 days, 457 issues and 6,090 pre-start predictions. Mean absolute error (MAE) was 1,096.35 MW for A, 1,017.76 MW for B and 960.82 MW for T. The 5.59% reduction versus B fell to 2.72% without December 20. T improved on 13 of 27 days; the day-level 95% confidence interval for its MAE ratio to B (0.8874–1.0067) includes 1. Future gains are uncertain.
@@ -19,6 +21,8 @@ Each run checks the model files, configuration, inputs and 24 hourly points and 
 **Short horizons (T+W/1).** With `TGEMS_D0_W=1`, combine T after its usual correction with SD-Departure/2-W. Compare the last three completed hours with eight previous days of the same business type. The last observation, not the wall clock, anchors the six leads. Only future full hours can change. Preserve T's interval widths, prior-day control, H1 input and the T vs B report. Missing inputs or a failed W check leave T in place. [Release and audit](../operations/public-freshness-and-pages.md#d0-tracking).
 
 Development replay on the same 6,090 rows: T 960.82 → T+W 930.18 MW MAE. On 621 last pre-start forecasts: 669.45 → 499.92 MW. Revision p95 rose from 542.8 to 580.2 MW. These are not live results.
+
+**J10 development replay.** With operational input delays on the same 27 days and 6,090 rows, MAE fell from 930.18 MW (T+W) to 820.57 MW (J10+W), but cumulative loss from harmful revisions rose 4.33%. This is not a live score or the T vs B comparison in the daily report.
 
 **Review.** Where winter issues exist, the report compares T with B from the same run, using the last retained T forecast generated before each hour and finalized observations. It does not pool those pairs with B versus A, or certify when the page went live. Review after at least 7 finalized days and 100 paired target hours, not 100 repeated issues. Inspect non-business days, 08:00 and harmful revisions separately. This is not automatic renewal.
 
@@ -61,6 +65,7 @@ Operational rules:
 | D-1 / H1 reference | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
 | D0 (B) · `v14-r2-d0-20261122` | SHA-256 `b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27` |
 | D0 (T) · `v14-r2-d0-heat-20261122` | SHA-256 `0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b` |
+| D0 (J10) · `v14-r2-d0-j10-20261122` | SHA-256 `e7cfc9dd8fc42b336070426d6eaabe11993fd6db6a871a2f47c16dbf80070f06` |
 | Rollback artifact | v11 SHA-256 `28b75352b8b13713aba04880111dd11b3450864a3580f355081072af4266a640` |
 | Minimum training rows | `90 * 24 = 2160` hourly rows |
 | Fallback | `baseline_dow_hour_mean` |

@@ -6,6 +6,8 @@ import { ForecastChart } from './components/ForecastChart'
 import { AlertsList } from './components/AlertsList'
 import { ValidationPanel } from './components/ValidationPanel'
 import { OpsReportPanel } from './components/OpsReportPanel'
+import { CalendarPanel } from './components/CalendarPanel'
+import { forecastLabel } from './d0Display'
 import { useT, LOCALE_LABELS, type Locale } from './i18n'
 import { formatPowerParts } from './units'
 import { isObservedActual, peakUsageMetrics, type UsageMetric, type PeakUsageMetrics } from './usageMetrics'
@@ -18,7 +20,7 @@ const BASE = import.meta.env.BASE_URL
 const USAGE_WARNING_PCT = 92
 const USAGE_CRITICAL_PCT = 97
 
-type TabId = 'yesterday' | 'today' | 'tomorrow' | 'validation' | 'opsReport'
+type TabId = 'yesterday' | 'today' | 'tomorrow' | 'validation' | 'opsReport' | 'calendar'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -339,6 +341,7 @@ function ForecastTab({ date, summary, showBands = false, hourlyNext }: {
   const hasTepco = actual.data?.series.some(p => p.tepcoForecastMw != null) ?? false
   const hasActual = actual.data?.series.some(isObservedActual) ?? false
   const product = forecast.data
+  const modelLabel = product?.date === date ? forecastLabel(product.model) : null
   const subtitle = hasActual ? t.sameDayObserved : product?.d1PointPolicy?.mode === 'raw' && product.d1PointPolicy.scope === 'updates'
     ? t.d1Raw : product?.model?.name?.startsWith('lgbm') ? t.championForecast : t.forecastSubtitle
 
@@ -347,11 +350,9 @@ function ForecastTab({ date, summary, showBands = false, hourlyNext }: {
       <div className="date-header">
         <h2>{fmtDate(date)}</h2>
         <p>{subtitle}</p>
-        {!forecast.error && summary?.forecastBuiltAt && <p className="forecast-time">
-          <span>{t.forecastBuilt}: {summary.forecastBuiltAt.slice(0,19).replace('T',' ')} JST</span>
-          {product?.model?.version === 'v14-r2-d0-20261122' && <span>{t.d0Refit}</span>}
-          {product?.model?.version === 'v14-r2-d0-heat-20261122' &&
-            <span>{product.model.tracking === 'applied' ? t.d0Tracking : t.d0Winter}</span>}
+        {!forecast.error && (summary?.forecastBuiltAt || modelLabel) && <p className="forecast-time">
+          {summary?.forecastBuiltAt && <span>{t.forecastBuilt}: {summary.forecastBuiltAt.slice(0,19).replace('T',' ')} JST</span>}
+          {modelLabel && <span>{t[modelLabel]}</span>}
           <span>{t.publicationUnknown}</span>
         </p>}
       </div>
@@ -429,6 +430,7 @@ export default function App({ locale, setLocale }: AppProps) {
     tomorrow: t.tabTomorrow,
     validation: t.tabValidation,
     opsReport: t.tabOpsReport,
+    calendar: t.tabCalendar,
   }
 
   return (
@@ -464,7 +466,7 @@ export default function App({ locale, setLocale }: AppProps) {
             <div className="inner">
             {(() => {
               const yesterdaySev = usageSeverity(status.latest?.peakUsagePct)
-              return (['yesterday', 'today', 'tomorrow', 'validation', 'opsReport'] as TabId[]).map(tab => (
+              return (Object.keys(tabLabels) as TabId[]).map(tab => (
                 <button
                   key={tab}
                   aria-current={activeTab === tab ? 'page' : undefined}
@@ -512,6 +514,7 @@ export default function App({ locale, setLocale }: AppProps) {
             {activeTab === 'opsReport' && (
               <OpsReportPanel baseUrl={BASE} />
             )}
+            {activeTab === 'calendar' && <CalendarPanel baseUrl={BASE} />}
           </main></DataRevision.Provider>
         </>
       )}

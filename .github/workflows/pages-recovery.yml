@@ -73,6 +73,8 @@ jobs:
         run: |
           if [ -n "$GAP14_DIGEST" ]; then python -m scripts.gap14 project "$DATA_SHA"; fi
           python scripts/pages_release.py stamp "$DATA_SHA"
+          python -m pip install --target "$RUNNER_TEMP/calendar-deps" jpholiday==1.0.3 pyyaml
+          PYTHONPATH="$RUNNER_TEMP/calendar-deps" python -m scripts.calendar_export web/dist/calendar.json
           python scripts/public_artifact_security.py pages web/dist
       - if: steps.select.outputs.needed == 'true'
         uses: actions/upload-pages-artifact@v5

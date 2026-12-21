@@ -113,6 +113,8 @@ def report(root, proofs, start, stop):
             if slot in expected:
                 seen.add(slot)
             states[r["status"]] += 1
+            states["served:"+r.get("servedArtifact",r["tArtifact"])] += 1
+            states["calendar:"+(r.get("calendarVersion") or "statutory-original")] += 1
             if r["status"]!="ok":
                 continue
             states["S:"+r["sStatus"]] += 1

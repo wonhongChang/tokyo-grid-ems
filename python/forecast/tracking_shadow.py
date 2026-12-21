@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 import re
 
-import jpholiday
+from .business_calendar import nonworking
 import numpy as np
 
 from . import d0_tracking as tw, d0_refit as refit
@@ -62,7 +62,7 @@ def pulse(t, obs, sub):
     last, latest, avg = obs[m-1], sub["latestMw"], sub["partialMeanMw"]
     if not all(1000 <= v <= 100000 for v in (last, latest, avg)):
         return None, "invalid_mw"
-    off = int(t.weekday() >= 5 or jpholiday.is_holiday(t.date()))
+    off = int(nonworking(t.date()))
     x = [m, off, slot, last, last-obs.get(m-2, np.nan), latest-last, avg-last, (latest-avg)*120/max(5,slot)]
     value = avg + float(load()[0].predict(np.asarray([x]), num_threads=1)[0])
     return (value, "valid") if 1000 <= value <= 100000 else (None, "invalid_nowcast")
@@ -122,11 +122,17 @@ def matched_h1(out, t):
 
 def fill(r, out, native, snap, weather, folder, t):
     refit.verified_pair(native, snap)
+    issued_model = native["model"]["artifactSha256"]
+    long = native.get("d0Refit", {}).get("j10")
+    if long:
+        from .d0_long import control
+        native = control(native)
+    r.update(servedArtifact=issued_model, calendarVersion=(snap.get("businessCalendar") or {}).get("version"))
     if native["model"]["artifactSha256"] != refit.winter.ARTIFACT or native["availability"] != "ok":
         raise ValueError("no_T")
     actual = json.loads((out/"actual"/(native["date"]+".json")).read_bytes())
     cal = json.loads((out/"reports/internal/operational-calibration"/(native["date"]+".json")).read_bytes())
-    if cal.get("modelArtifactSha256") != refit.winter.ARTIFACT:
+    if cal.get("modelArtifactSha256") != issued_model:
         raise ValueError("calibration_identity")
     ob = tw.inputs(actual, cal, t)
     src = tw.winter_rows(native)
@@ -164,10 +170,12 @@ def fill(r, out, native, snap, weather, folder, t):
              pre=[x["preCalibrationForecastMw"] for x in diag],
              post=[x.get("winterPostMw",x["postCalibrationForecastMw"]) for x in diag],
              curves=curves, h1=matched_h1(out,t),
-             served=native["model"].get("tracking","off"),
+             served=native["model"].get("tracking","off") if issued_model == refit.winter.ARTIFACT else "parallel",
              widths=[[round(x["forecastMw"]-x["p95LowerMw"],1),round(x["p95UpperMw"]-x["forecastMw"],1),
                       round(x["forecastMw"]-x["p99LowerMw"],1),round(x["p99UpperMw"]-x["forecastMw"],1)]
                      for x in src])
+    if long:
+        r.update(raw=long["twRaw"], pre=long["twPre"], post=long["twPost"])
 
 
 def record(out, native, snap, weather, times, clock=lambda:datetime.now(JST)):

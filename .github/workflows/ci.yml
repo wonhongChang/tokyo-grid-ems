@@ -28,6 +28,9 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements-dev.txt
 
+      - name: Validate annual business calendars
+        run: python -m scripts.calendar_export
+
       - name: Run Python tests
         run: python -m pytest -q
 

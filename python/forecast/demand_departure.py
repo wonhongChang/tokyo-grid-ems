@@ -12,7 +12,7 @@ from math import cos, isfinite, pi, sin
 from typing import Mapping
 from zoneinfo import ZoneInfo
 
-import jpholiday
+from . import business_calendar as calendar
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -27,13 +27,16 @@ COLUMNS = (
 )
 
 
-@lru_cache(maxsize=4096)
 def _nonworking(day: date) -> bool:
-    return day.weekday() >= 5 or jpholiday.is_holiday(day)
+    return calendar.nonworking(day)
+
+
+def reference_dates(day: date) -> tuple[date, ...]:
+    return _dates(day, calendar._ACTIVE.get())
 
 
 @lru_cache(maxsize=4096)
-def reference_dates(day: date) -> tuple[date, ...]:
+def _dates(day: date, context) -> tuple[date, ...]:
     """Eight prior days of the same business type, never eight arbitrary rows."""
     dates = []
     for offset in range(1, 64):
@@ -43,6 +46,9 @@ def reference_dates(day: date) -> tuple[date, ...]:
             if len(dates) == 8:
                 break
     return tuple(dates)
+
+
+reference_dates.cache_clear = _dates.cache_clear
 
 
 def daily_load(cache: pd.DataFrame) -> dict[date, np.ndarray]:
@@ -80,7 +86,7 @@ def features(day: date, m: int, h: int, tail: np.ndarray, prior: np.ndarray):
     angle = 2 * pi * day.timetuple().tm_yday / 365.25
     expected_ramp = ramp.mean()
     row = [
-        day.month, day.weekday(), int(jpholiday.is_holiday(day)), int(_nonworking(day)),
+        day.month, day.weekday(), int(calendar.public_holiday(day)), int(_nonworking(day)),
         sin(angle), cos(angle), m, tail[2], tail[2] - tail[1], tail[1] - tail[0],
         typical[2], expected_ramp, ramp.std(), departure[2],
         departure[2] - departure[1], departure[1] - departure[0],

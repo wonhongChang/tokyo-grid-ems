@@ -80,7 +80,7 @@ def check_tree(root: Path, *, worktree: bool = False, pages: bool = False,
                 if not (state_file or parts == ("status.json",)
                         or len(parts) > 1 and parts[0] in DATA_DIRS and path.suffix == ".json"
                         or asset and len(parts) > 1 and path.suffix in ASSET_EXTENSIONS
-                        or pages and parts == ("index.html",)):
+                        or pages and parts in (("index.html",), ("calendar.json",))):
                     raise UnsafeArtifact("unexpected artifact type")
                 if scan_text and not (state_file and path.name in DATA_BINARY) and (
                         not asset or path.suffix in {".js", ".css", ".svg"}):
@@ -119,10 +119,11 @@ def prepare(root: Path, *, pages: bool = False, worktree: bool = False) -> None:
     scrub_legacy_status(root)
     if pages:
         # The data branch is public. Do not ship the numeric research ledger with the UI.
-        ledger = root / "ops" / "d0-shadow"
-        if ledger.exists():
-            import shutil
-            shutil.rmtree(ledger)
+        for name in ("d0-shadow", "forecast-audit"):
+            ledger = root / "ops" / name
+            if ledger.exists():
+                import shutil
+                shutil.rmtree(ledger)
         for name in DATA_BINARY:
             (root / name).unlink(missing_ok=True)
     check_tree(root, worktree=worktree, pages=pages)

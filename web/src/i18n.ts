@@ -23,6 +23,7 @@ interface Translations {
   tabTomorrow: string
   tabValidation: string
   tabOpsReport: string
+  tabCalendar: string
   peakActual: string
   peakForecast: string
   peakTepcoForecast: string
@@ -47,6 +48,8 @@ interface Translations {
   d0Refit: string
   d0Winter: string
   d0Tracking: string
+  d0Long: string
+  d0LongTracking: string
   severityCritical: string
   severityWarning: string
   severityInfo: string
@@ -93,6 +96,7 @@ const KO: Translations = {
   tabTomorrow: '내일',
   tabValidation: '검증',
   tabOpsReport: '운영 리포트',
+  tabCalendar: '캘린더',
   peakActual: '최대 실적',
   peakForecast: '최대 예측',
   peakTepcoForecast: 'TEPCO 최대 예측',
@@ -117,6 +121,8 @@ const KO: Translations = {
   d0Refit: '남은 시간 예측 · 2026년 11월 22일까지 학습한 LightGBM',
   d0Winter: '남은 시간 예측 · 겨울철 기온 변화를 반영한 LightGBM',
   d0Tracking: '겨울 모델 T+W · 가까운 시간대는 최근 실측 수요도 반영',
+  d0Long: '남은 시간 예측 · 10년간의 데이터로 학습한 겨울 모델 J10',
+  d0LongTracking: '남은 시간 예측 J10+W · J10은 10년간의 데이터로 학습했으며, 가까운 시간대에는 최근 실측 수요도 반영합니다.',
   forecastBuilt: '예측 생성', publicationUnknown: '원 발행 시각 미확인',
   severityCritical: '위험',
   severityWarning: '경고',
@@ -164,6 +170,7 @@ const EN: Translations = {
   tabTomorrow: 'Tomorrow',
   tabValidation: 'Validation',
   tabOpsReport: 'Ops Report',
+  tabCalendar: 'Calendar',
   peakActual: 'Peak Actual',
   peakForecast: 'Peak Forecast',
   peakTepcoForecast: 'TEPCO Peak Forecast',
@@ -188,6 +195,8 @@ const EN: Translations = {
   d0Refit: 'Remaining hours · LightGBM trained through Nov 22, 2026',
   d0Winter: 'Remaining hours · LightGBM with winter temperature trends',
   d0Tracking: 'Winter model T+W · Recent demand informs the next few hours',
+  d0Long: 'Remaining hours · Winter model J10 trained on 10 years of data',
+  d0LongTracking: 'Remaining hours · J10+W uses 10 years of training data for J10 and recent demand for the next few hours',
   forecastBuilt: 'Forecast generated', publicationUnknown: 'Original publication time unverified',
   severityCritical: 'Danger',
   severityWarning: 'Warning',
@@ -235,6 +244,7 @@ const JA: Translations = {
   tabTomorrow: '明日',
   tabValidation: '検証',
   tabOpsReport: '運用レポート',
+  tabCalendar: 'カレンダー',
   peakActual: 'ピーク実績',
   peakForecast: 'ピーク予測',
   peakTepcoForecast: 'TEPCOピーク予測',
@@ -259,6 +269,8 @@ const JA: Translations = {
   d0Refit: '今後の予測 · 2026年11月22日までのデータで学習したLightGBM',
   d0Winter: '今後の予測 · 冬の気温変化を考慮したLightGBM',
   d0Tracking: '冬季モデル T+W · 直近の需要実績を数時間先までの予測に反映',
+  d0Long: '今後の予測 · 10年分のデータで学習した冬季モデル J10',
+  d0LongTracking: '今後の予測 J10+W · 10年分のデータで学習したJ10を使用し、数時間先までは直近の需要実績も反映',
   forecastBuilt: '予測生成', publicationUnknown: '当初の公開時刻は未確認',
   severityCritical: '危険',
   severityWarning: '警告',

@@ -34,6 +34,7 @@ jobs:
       TGEMS_D0_REFIT: ${{ vars.TGEMS_D0_REFIT }}
       TGEMS_D0_WINTER: ${{ vars.TGEMS_D0_WINTER }}
       TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
+      TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
     environment:
@@ -254,6 +255,7 @@ jobs:
         run: |
           python scripts/pages_release.py fence "$PUBLISHED_DATA_SHA"
           python scripts/pages_release.py stamp "$PUBLISHED_DATA_SHA"
+          python -m scripts.calendar_export web/dist/calendar.json
           python scripts/public_artifact_security.py pages web/dist
           echo "sha=$PUBLISHED_DATA_SHA" >> "$GITHUB_OUTPUT"
 

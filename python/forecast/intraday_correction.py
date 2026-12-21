@@ -281,11 +281,8 @@ class _ResidualPoint:
 
 
 def _is_nonworking_day(ts: pd.Timestamp) -> bool:
-    try:
-        import jpholiday
-        return ts.weekday() >= 5 or bool(jpholiday.is_holiday(ts.date()))
-    except ImportError:
-        return ts.weekday() >= 5
+    from .business_calendar import nonworking
+    return nonworking(ts.date())
 
 
 class IntradayResidualCorrector:

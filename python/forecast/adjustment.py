@@ -12,11 +12,8 @@ JST = ZoneInfo("Asia/Tokyo")
 
 
 def _is_nonworking(d: date) -> bool:
-    try:
-        import jpholiday
-        return d.weekday() >= 5 or bool(jpholiday.is_holiday(d))
-    except ImportError:
-        return d.weekday() >= 5
+    from .business_calendar import nonworking
+    return nonworking(d)
 
 
 class AnalogousDayAdjuster:

@@ -99,6 +99,21 @@ def build_lead_conformal_profile(
                 continue
             source = (snapshot.get("model") or {}).get("artifactSha256")
             rows = snapshot["series"]
+            if "j10" in snapshot.get("d0Refit", {}):
+                from . import d0_long
+                try:
+                    if artifact_hash == refit.winter.LONG:
+                        rows = d0_long.own(snapshot)
+                        source = artifact_hash
+                    else:
+                        snapshot = d0_long.control(snapshot)
+                        rows, source = snapshot["series"], refit.winter.ARTIFACT
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    excluded["artifact"] += 1
+                    continue
+            elif artifact_hash == refit.winter.LONG or source == refit.winter.LONG:
+                excluded["artifact"] += 1
+                continue
             refits = (refit.ARTIFACT, refit.winter.ARTIFACT)
             if source in refits and artifact_hash in (*refits, refit.REFERENCE):
                 try:
@@ -199,12 +214,8 @@ def _finite_float(value: Any) -> float | None:
 
 
 def _is_non_business_day(target: date) -> bool:
-    try:
-        import jpholiday
-
-        return target.weekday() >= 5 or bool(jpholiday.is_holiday(target))
-    except ImportError:
-        return target.weekday() >= 5
+    from python.forecast.business_calendar import nonworking
+    return nonworking(target)
 
 
 def interval_time_band(hour: int) -> str | None:

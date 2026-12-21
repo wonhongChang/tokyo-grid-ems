@@ -108,6 +108,9 @@ def attach(payload, reference, issued, frozen, *, baseline=None):
 def reference_rows(doc):
     """Require an intact, same-issue comparison. Never treat selected B as A."""
     data = doc["d0Refit"]
+    if "j10" in data or "longSha256" in data:
+        from .d0_long import control
+        return reference_rows(control(doc))
     issued = data["issuedAt"]
     at = datetime.fromisoformat(issued)
     day = date.fromisoformat(doc.get("targetDate") or doc["date"])
@@ -166,7 +169,7 @@ def baseline_rows(doc):
     """Only B's own values feed its shadow history during winter service."""
     if "d0Refit" in doc:
         reference_rows(doc)
-        if doc["model"]["artifactSha256"] == winter.ARTIFACT:
+        if doc["model"]["artifactSha256"] in (winter.ARTIFACT, winter.LONG):
             return doc["d0Refit"]["baselineSeries"]
         if "baselineCarry" in doc["d0Refit"]:
             return doc["d0Refit"]["baselineCarry"]
@@ -222,7 +225,7 @@ def retained_comparison(root, day, actual):
             continue
         reference = reference_rows(snap)
         estimates = snap["series"]
-        if snap["model"]["artifactSha256"] == winter.ARTIFACT:
+        if snap["model"]["artifactSha256"] in (winter.ARTIFACT, winter.LONG):
             # Never pool B vs A with winter vs B on switch/rollback days.
             if version != winter.EDITION:
                 by_target.clear()

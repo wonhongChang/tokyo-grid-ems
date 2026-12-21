@@ -54,7 +54,7 @@ def observed(series, cutoff):
 
 
 def propose(native, actual, snap, cal, model):
-    import jpholiday
+    from .business_calendar import nonworking, public_holiday
     import numpy as np
     t = moment(snap["generatedAt"])
     day, m = t.date(), t.hour
@@ -96,9 +96,9 @@ def propose(native, actual, snap, cal, model):
     lo, hi, outer_lo, outer_hi = (point[key] for key in BANDS)
     if not 0 <= outer_lo <= lo <= base <= hi <= outer_hi or not math.isfinite(outer_hi):
         return None
-    hol = int(jpholiday.is_holiday(day))
+    hol = int(public_holiday(day))
     angle = 2*np.pi*day.timetuple().tm_yday/365.25
-    v = [day.month, day.weekday(), hol, int(hol or day.weekday() >= 5), np.sin(angle), np.cos(angle),
+    v = [day.month, day.weekday(), hol, int(nonworking(day)), np.sin(angle), np.cos(angle),
          m, 1, (t.minute-10)//5*5, obs[m-1], obs[m-1]-obs.get(m-2, np.nan), obs.get(m-2, np.nan)-obs.get(m-3, np.nan)]
     direct = obs[m-1] + 1000*float(model.predict(np.array([v]), num_threads=1)[0])
     center = round((base+direct)/2, 1)

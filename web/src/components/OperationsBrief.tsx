@@ -4,6 +4,7 @@ import { TRANSLATIONS, type Locale } from '../i18n'
 import { HourlyScores } from './NextHour'
 import { byId, chartSlots, children, isTag, revisionOnlyCount, verifiedAdvice, type BriefNode as Node, type Slot, type Tag } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
+import { comparisonPair } from '../d0Display'
 import { BriefDayChart, fmt, hourText } from './BriefDayChart'
 import { dayBands, largestRise, missCluster, observedPeaks, priorComparison, vintageContext } from '../reportFindings'
 import { BandFigure, DayReading, DemandNote, VintageReading } from './BriefFindings'
@@ -104,7 +105,8 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
   const model=meta?.model ?? (g.provider==='openai'?g.model:null)
   const score=v.hourlyComparison
   const d0=v.d0Comparison
-  const winter=d0?.version==='v14-r2-d0-heat-20261122'
+  const pair=comparisonPair(d0?.version)
+  const winter=pair==='T/B'
   const h1=score && score.sampleTargets>0 && score.issueIds?.length===score.sampleTargets && Number.isFinite(score.h1MaeMw) && Number.isFinite(score.championMaeMw)
   const archived=nodes.filter(isTag).filter(n=>n[0]==='details'&&!['luna','research','provenance'].includes(n[1].id))
   const buckets=[archived.filter(n=>groupIds[0].includes(n[1].id)),archived.filter(n=>groupIds[1].includes(n[1].id)),
@@ -142,17 +144,17 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
     {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
     <BandFigure rows={periods} locale={locale}/>
     {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
-    {v.actualStatus==='finalized' && d0 && (winter || d0.version==='v14-r2-d0-20261122') && d0.basis==='last_retained_refit_before_start'
+    {v.actualStatus==='finalized' && d0 && pair && d0.basis==='last_retained_refit_before_start'
       && d0.sampleTargets>0 && d0.evidence?.length===d0.sampleTargets
       && Number.isFinite(d0.referenceMaeMw) && Number.isFinite(d0.refitMaeMw) &&
       <section className="brief-reading">
-        <h2>{winter ? {ja:'冬季モデルと通常モデルの比較',ko:'겨울 모델과 기본 모델 비교',en:'Winter vs. standard model'}[locale] :
+        <h2>{winter ? {ja:'冬季モデルTと通常モデルBの比較',ko:'겨울 모델 T와 기본 모델 B 비교',en:'Winter model T vs. standard model B'}[locale] :
           {ja:'当日予測の再学習効果',ko:'당일 예측 재학습 효과',en:'Same-day model comparison'}[locale]}</h2>
         {winter ? <>
           <p>{{ja:'各時間帯の開始前に保存された最後の冬季予測と、同時刻に算出した通常予測を比較します。画面への反映時刻は未確認です。',
             ko:'시간 시작 전 마지막으로 보존된 겨울 예측과 같은 시각의 기본 예측을 비교합니다. 화면 공개 시각은 확인되지 않았습니다.',
             en:'Last retained pre-hour winter forecast vs. the standard forecast calculated at the same time. Public delivery time not verified.'}[locale]} (n={d0.sampleTargets})</p>
-          <p>MAE · {{ja:'冬季',ko:'겨울',en:'Winter'}[locale]} {fmt(d0.refitMaeMw,locale)} MW · {{ja:'通常',ko:'기본',en:'Standard'}[locale]} {fmt(d0.referenceMaeMw,locale)} MW</p>
+          <p>MAE · T {fmt(d0.refitMaeMw,locale)} MW · B {fmt(d0.referenceMaeMw,locale)} MW</p>
         </> : <>
         <p>{{ja:'保存された再学習モデルのうち、各時間帯の開始前に最後に算出した予測と同時刻の旧モデルを比較。公開時刻は未検証です。',
           ko:'시간 시작 전 마지막으로 보존된 재학습 예측과 같은 시각의 기존 모델을 비교합니다. 화면 공개 시각은 확인되지 않았습니다.',

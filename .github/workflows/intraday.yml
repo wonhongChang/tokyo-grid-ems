@@ -49,6 +49,7 @@ jobs:
       TGEMS_D0_REFIT: ${{ vars.TGEMS_D0_REFIT }}
       TGEMS_D0_WINTER: ${{ vars.TGEMS_D0_WINTER }}
       TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
+      TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
       TGEMS_CRON: ${{ github.event.schedule }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
@@ -184,6 +185,7 @@ jobs:
         run: |
           python scripts/pages_release.py fence "$PUBLISHED_DATA_SHA"
           python scripts/pages_release.py stamp "$PUBLISHED_DATA_SHA"
+          python -m scripts.calendar_export web/dist/calendar.json
           python scripts/public_artifact_security.py pages web/dist
           echo "sha=$PUBLISHED_DATA_SHA" >> "$GITHUB_OUTPUT"
 
@@ -228,12 +230,12 @@ jobs:
   tracking-audit:
     needs: update-today
     if: >-
-      !cancelled() && vars.TGEMS_TRACK_SHADOW == '1' &&
-      (github.event.schedule == '20 1 * * *' || github.event.schedule == '5 3 * * *')
+      !cancelled() && (github.event.schedule == '20 1 * * *' || github.event.schedule == '5 3 * * *'
+      || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     continue-on-error: true
     steps:
       - uses: actions/checkout@v6
@@ -252,15 +254,16 @@ jobs:
         with:
           ref: data
           path: tracking-proof
-          fetch-depth: 700
+          fetch-depth: 2000
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /ops/d0-shadow/
+            /ops/forecast-audit/
             /actual/
             /.etl_state.json
           persist-credentials: false
       - name: Score pre-start shadows against confirmed targets
-        if: steps.shadow-history.outcome == 'success'
+        if: steps.shadow-history.outcome == 'success' && vars.TGEMS_TRACK_SHADOW == '1'
         id: tracking-score
         continue-on-error: true
         timeout-minutes: 2
@@ -272,8 +275,26 @@ jobs:
           name: tracking-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tracking.json
           retention-days: 60
+      - name: Audit paired winter and year-end issues (JST)
+        if: steps.shadow-history.outcome == 'success'
+        id: forecast-score
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          if (( today >= 20261222 && today <= 20270307 )); then
+            python -m scripts.forecast_audit tracking-proof "$RUNNER_TEMP/forecast-audit.json"
+            echo "scored=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v5
+        if: steps.forecast-score.outputs.scored == 'true'
+        continue-on-error: true
+        with:
+          name: forecast-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/forecast-audit.json
+          retention-days: 60
       - name: Flag incomplete evidence
-        if: steps.shadow-history.outcome == 'failure' || steps.tracking-score.outcome == 'failure'
+        if: steps.shadow-history.outcome == 'failure' || steps.tracking-score.outcome == 'failure' || steps.forecast-score.outcome == 'failure'
         run: |
           echo "::error::Tracking history or scoring unavailable; do not promote."
           exit 1
