@@ -7,7 +7,7 @@ import { AlertsList } from './components/AlertsList'
 import { ValidationPanel } from './components/ValidationPanel'
 import { OpsReportPanel } from './components/OpsReportPanel'
 import { CalendarPanel } from './components/CalendarPanel'
-import { forecastLabel } from './d0Display'
+import { forecastTime, modelDescription } from './d0Display'
 import { useT, LOCALE_LABELS, type Locale } from './i18n'
 import { formatPowerParts } from './units'
 import { isObservedActual, peakUsageMetrics, type UsageMetric, type PeakUsageMetrics } from './usageMetrics'
@@ -340,20 +340,17 @@ function ForecastTab({ date, summary, showBands = false, hourlyNext }: {
 
   const hasTepco = actual.data?.series.some(p => p.tepcoForecastMw != null) ?? false
   const hasActual = actual.data?.series.some(isObservedActual) ?? false
-  const product = forecast.data
-  const modelLabel = product?.date === date ? forecastLabel(product.model) : null
-  const subtitle = hasActual ? t.sameDayObserved : product?.d1PointPolicy?.mode === 'raw' && product.d1PointPolicy.scope === 'updates'
-    ? t.d1Raw : product?.model?.name?.startsWith('lgbm') ? t.championForecast : t.forecastSubtitle
+  const product = !forecast.error && forecast.data?.date === date ? forecast.data : null
+  const modelLabel = product ? modelDescription(product) : null
+  const builtAt = forecastTime(date, summary, product)
 
   return (
     <div className="tab-content">
       <div className="date-header">
         <h2>{fmtDate(date)}</h2>
-        <p>{subtitle}</p>
-        {!forecast.error && (summary?.forecastBuiltAt || modelLabel) && <p className="forecast-time">
-          {summary?.forecastBuiltAt && <span>{t.forecastBuilt}: {summary.forecastBuiltAt.slice(0,19).replace('T',' ')} JST</span>}
-          {modelLabel && <span>{t[modelLabel]}</span>}
-          <span>{t.publicationUnknown}</span>
+        <p>{hasActual ? t.sameDayObserved : t.forecastSubtitle}</p>
+        {builtAt && <p className="forecast-time">
+          {t.forecastBuilt} <time dateTime={summary?.forecastBuiltAt}>{builtAt}</time>
         </p>}
       </div>
       {(actual.error || forecast.error || alerts.error) && <p className="error-msg" role="status">{t.refreshUnverified}</p>}
@@ -378,7 +375,8 @@ function ForecastTab({ date, summary, showBands = false, hourlyNext }: {
           )}
 
           {forecast.data && forecast.data.series.length > 0 && (
-            <ForecastChart forecast={forecast.data.series} actual={actual.data?.series} showBands={showBands} />
+            <ForecastChart forecast={forecast.data.series} actual={actual.data?.series} showBands={showBands}
+              modelInfo={modelLabel ? t[modelLabel] : undefined} />
           )}
 
           {!forecast.data && (

@@ -143,9 +143,13 @@ body {
 .peak-stat-unit { font-size: 12px; color: var(--text-secondary); margin-left: 2px; }
 .peak-stat-sub { font-size: 12px; color: var(--text-secondary); }
 .peak-stat-source { font-size: 10px; opacity: 0.5; }
-.usage-comparison { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.usage-comparison,
+.forecast-model { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.forecast-model p { margin-top: 8px; font-size: 13px; line-height: 1.6; }
+.forecast-model summary,
 .usage-comparison summary,
 .ops-technical-notes summary { cursor: pointer; font-size: 13px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.forecast-model summary:focus-visible,
 .usage-comparison summary:focus-visible,
 .ops-technical-notes summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .usage-comparison .peak-grid { margin-top: 12px; }
@@ -333,7 +337,7 @@ body {
 .date-header { margin-bottom: 16px; }
 .date-header h2 { font-size: 18px; font-weight: 700; }
 .date-header p { font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
-.forecast-time { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.forecast-time time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .loading { padding: 48px; text-align: center; color: var(--text-secondary); }
 .error-msg { padding: 16px 24px; color: var(--critical-text); background: var(--critical-bg); border-bottom: 1px solid var(--critical-border); }

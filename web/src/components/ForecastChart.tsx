@@ -11,6 +11,7 @@ interface Props {
   forecast: ForecastPoint[]
   actual?: ActualPoint[]
   showBands?: boolean
+  modelInfo?: string
 }
 
 interface ChartRow {
@@ -163,7 +164,7 @@ function CustomTooltip({ active, payload, label, labels, locale }: {
   )
 }
 
-export function ForecastChart({ forecast, actual, showBands = true }: Props) {
+export function ForecastChart({ forecast, actual, showBands = true, modelInfo }: Props) {
   const { t, locale } = useT()
   const [showTepco, setShowTepco] = useState(false)
   if (forecast.length === 0) return null
@@ -253,6 +254,12 @@ export function ForecastChart({ forecast, actual, showBands = true }: Props) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
+      {modelInfo && (
+        <details className="forecast-model">
+          <summary>{t.modelDetails}</summary>
+          <p>{modelInfo}</p>
+        </details>
+      )}
     </div>
   )
 }
