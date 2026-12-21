@@ -81,7 +81,9 @@ def frame_key(frame):
 
 
 def preview_artifact(inc, hour, *, prestart_only):
-    """Follow the served model at 14 JST, not the current switches or its controls."""
+    """Follow the served model, not the current switches or its paired controls."""
+    if prestart_only and hour != 14:
+        raise ValueError("public trial only allowed in the 14 JST slot")
     artifact = inc["model"]["artifactSha256"]
     if "d0Refit" in inc:
         if prestart_only:
@@ -93,8 +95,7 @@ def preview_artifact(inc, hour, *, prestart_only):
         raise ValueError("unknown or unproven D0 model")
     elif "d0Carry" in inc:
         d0_refit.legacy_rows(inc)
-    # Other research slots retain the original experiment, including its weights.
-    return artifact if hour == 14 else CHAMPION
+    return artifact
 
 
 def load_preview_model(base, cfg, artifact):
@@ -175,7 +176,8 @@ def compute(
     ):
         raise ValueError("input must be a clean checkout of the specified data commit")
     plain_git_tree(base)
-    day = received.astimezone(src.JST).date()
+    received = received.astimezone(src.JST)
+    day = received.date()
     ds = str(day)
     f = f"{day}.json"
     status = read(base / "status.json")
@@ -341,18 +343,18 @@ def compute(
             # Identity was verified above. Never copy another issue's paired series.
             pred["model"].update(version=inc["model"]["version"],
                                  trainingCutoff=inc["model"]["trainingCutoff"])
-        if prestart_only or received.hour == 14:
-            # The next regular run freezes newly observed rows. Keep the *prior*
-            # pre-start vintage for the in-progress hour, including both bands.
-            if generated.hour != 14 or not received <= issue <= generated:
-                raise ValueError("invalid supplementary issue clock")
-            pred["series"][:15] = inc["series"][:15]
-            pred["intervalCalibration"]["preservedThroughHour"] = 14
-            write(scratch / "forecast" / f, pred)
-            fc, _ = rb._load_existing_forecast(scratch, day)
-            if len(fc) != 24:
-                raise ValueError("incomplete pre-start projection")
-            pred["peak"] = rb.peak_of_forecasts(fc)
+        # Only future full hours can be compared. Preserve both published
+        # intervals and the point even when the current hour is still unobserved.
+        if not received <= issue <= generated:
+            raise ValueError("invalid supplementary issue clock")
+        first_target = generated.hour + 1
+        pred["series"][:first_target] = inc["series"][:first_target]
+        pred["intervalCalibration"]["preservedThroughHour"] = generated.hour
+        write(scratch / "forecast" / f, pred)
+        fc, _ = rb._load_existing_forecast(scratch, day)
+        if len(fc) != 24:
+            raise ValueError("incomplete pre-start projection")
+        pred["peak"] = rb.peak_of_forecasts(fc)
         for a, b, obs in zip(inc["series"], pred["series"], rows, strict=True):
             if obs["actualSource"] == "observed" and a != b:
                 raise ValueError("observed forecast changed")
@@ -378,8 +380,7 @@ def compute(
             display_cache=display,
         )["today"]
         stamp = generated.isoformat()
-        if prestart_only or received.hour == 14:
-            today_summary["forecastBuiltAt"] = stamp
+        today_summary["forecastBuiltAt"] = stamp
         newstatus = {**status, "today": today_summary, "lastUpdatedAt": stamp}
         receipt = dict(
             version=1,

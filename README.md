@@ -49,7 +49,7 @@ The status bar separates the **public data update time** from the **last day wit
 | Extract, transform, load (ETL) | A Windows host runs Docker to refresh finalized history from TEPCO’s monthly ZIP files. Python and pandas prepare demand and JMA weather data, with Open-Meteo for supplementary humidity and history. |
 | Forecasting and alerts | LightGBM predicts hourly demand, with a statistical fallback. Intraday corrections use recent errors. Rules flag demand spikes, drops, drift and reserve conditions. |
 | Intraday updates and delivery | GitHub Actions refreshes the intraday CSV and forecasts for today and tomorrow. GitHub Pages serves JSON from the `data` branch and the React/Vite dashboard without an inference API server. |
-| Additional update trial | The preview scheduled for 14:20 JST uses the same model as the last published same-day forecast to test whether fresher inputs improve accuracy. It does not update the public chart. |
+| Additional update trial | Checks are scheduled for 02:20, 04:20, 14:20, 16:20, 18:20, 20:20 and 22:20 JST. The preview automatically matches the model behind the latest published same-day forecast and runs it only if demand readings or weather inputs change. It does not update the public chart. |
 | Deployment recovery | If Pages fails after a successful data push, automatic recovery checks the latest eligible revision and redeploys without recomputing forecasts. |
 | Daily reports | Python calculates the metrics and writes all three languages. GPT-6 Luna can select evidence for Python to verify. |
 | Independent evaluation | The Review Bundle organizes issue-time evidence. Replay reconstructs past runs, while isolated shadow evaluation tests alternatives without changing published forecasts. |
