@@ -14,7 +14,7 @@ from scripts.hourly_level_monitor import change, paired
 
 
 def prefetch(repo, origins):
-    """Ask the partial clone for the exact issue files in one batch, not entire data trees."""
+    """Materialize just the issue blobs in a disposable partial clone."""
     needed={replay._git("rev-parse", f"{replay.TRAINING_TREE}:{replay.CACHE}").decode().strip()}
     for day,sha in origins:
         paths=[f"forecast_snapshots/{day}", f"forecast/{day}.json", f"actual/{day}.json",
@@ -25,9 +25,36 @@ def prefetch(repo, origins):
             continue
         objects=replay._git("ls-tree","-r","--format=%(objectname)",sha,"--",*paths[1:],*names)
         needed.update(objects.decode().splitlines())
-    subprocess.run(["git","-C",str(repo),"fetch","--no-tags","--no-write-fetch-head",
-                    "--no-recurse-submodules","--filter=blob:none","--stdin","origin"],
-                   input="".join(x+"\n" for x in sorted(needed)),text=True,check=True)
+    materialize(repo, sorted(needed))
+
+
+def materialize(repo, objects):
+    git = ["git", "-C", str(repo)]
+
+    def missing(ids):
+        result = subprocess.run([*git, "--no-lazy-fetch", "cat-file", "--batch-check"],
+                                input="".join(x+"\n" for x in ids), text=True, check=True,
+                                stdout=subprocess.PIPE)
+        return [oid for oid, line in zip(ids, result.stdout.splitlines(), strict=True)
+                if not line.startswith(oid+" blob ")]
+
+    pending = missing(objects)
+    for i in range(0, len(pending), 32):
+        chunk = pending[i:i+32]
+        # Explicit blob wants can be refused by shallow servers. Never trust
+        # fetch's exit code alone: check the exact local objects before replay.
+        result = subprocess.run([*git, "-c", "fetch.negotiationAlgorithm=noop",
+                                 "fetch","--no-tags","--no-write-fetch-head","--no-auto-maintenance",
+                                 "--no-recurse-submodules","--refmap=","origin",*chunk],
+                                stderr=subprocess.PIPE)
+        unresolved = missing(chunk)
+        if unresolved:
+            print(f"::notice::Hydrating {len(unresolved)} blobs with the partial clone reader "
+                  f"(batch status {result.returncode})", flush=True)
+            subprocess.run([*git,"cat-file","--batch"], input="".join(x+"\n" for x in unresolved),
+                           text=True, stdout=subprocess.DEVNULL, check=True)
+            if missing(unresolved):
+                raise RuntimeError("incomplete Git issue input; refusing partial shadow results")
 
 
 def score(rows):

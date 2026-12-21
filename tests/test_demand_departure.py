@@ -194,3 +194,29 @@ def test_weekly_w_separates_closest_from_revisions():
     assert stats["allIssues"]["championRevision"]["saved"] == 100
     with pytest.raises(ValueError, match="ambiguous"):
         score([earlier, earlier])
+
+
+def test_partial_clone_materialization_rechecks_local_blobs(monkeypatch, tmp_path):
+    from python.eval import weekly_departure as w
+    import subprocess
+    ids = ["a"*40, "b"*40]
+    def reader(always_missing):
+        fetched = False
+        def run(args, **kw):
+            nonlocal fetched
+            if "fetch" in args:
+                assert args[-1] == ids[1] and ids[0] not in args
+                return subprocess.CompletedProcess(args, 1)
+            if "--batch" in args:
+                assert kw["input"] == ids[1]+"\n"
+                fetched = True
+                return subprocess.CompletedProcess(args, 0)
+            lines = [x+(" missing" if x==ids[1] and (always_missing or not fetched)
+                         else " blob 100") for x in kw["input"].splitlines()]
+            return subprocess.CompletedProcess(args, 0, stdout="\n".join(lines))
+        return run
+    monkeypatch.setattr(subprocess,"run",reader(False))
+    w.materialize(tmp_path,ids)
+    monkeypatch.setattr(subprocess,"run",reader(True))
+    with pytest.raises(RuntimeError,match="incomplete Git"):
+        w.materialize(tmp_path,ids)
