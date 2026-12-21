@@ -8,6 +8,14 @@
 
 ---
 
+## 当日予測と比較用の記録
+
+当日（D0）の予測線には、2026年11月22日までのデータで再学習したLightGBMを使用します。翌日（D-1）の予測には従来モデルを引き続き使用します。 定時更新ではモデルファイル、設定、24時間分の予測と区間を検証し、異常時は同時に計算した従来モデルを使う。実績が届いた時間帯の公表値と区間は変更しない。区間の補正には切り替え前の履歴を引き継ぎ、切り替え後は当日予測には新モデル、翌日予測には並行計算した従来モデルの誤差を使う。
+
+2026-11-24～12-20の再現評価では、27日間の開始前の予測457回、計6,090件でMAEは1,096.3→1,017.8 MW。運用実績ではない。レポートでは各時間帯の開始前に保存された最後の再学習モデルの予測と同時刻の旧モデルを確定実績で比較する。公開時刻を保証するものではない。
+
+GitHub の変数 `TGEMS_D0_REFIT=1` と Windows の運用環境で有効化する。切り戻しは変数を0にし、Windowsの運用ルートに `data/raw/.d0-refit.disabled` を作成する。次回の予測でバージョンとH1の発行記録を確認する。過去の記録は変更しない。
+
 ## 次の1時間の需要予測（H1）：SD-Pulse-L/1 と SD-H1-P50
 
 定時発行のときだけ、`TGEMS_H1_ISSUE` の未設定・空値は既定で有効、`0` は無効、不正値は安全側で無効とする。待機・無効・発行欠落・開始前の発行確認はPages配信の正常性と別である。該当実行の記録がない場合は未確認とし、遅延した記録を遡及発行・採点しない。
@@ -42,7 +50,8 @@
 | 後処理 | `python/forecast/adjustment.py`, `python/forecast/intraday_correction.py` |
 | 運用contract | `v14-r2-source-robust-day-ahead` |
 | Interval contract | `q025_q50_q975_p95_v14_source_robust_day_ahead` |
-| Champion artifact | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
+| D-1 / H1 reference | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
+| D0 · `v14-r2-d0-20261122` | SHA-256 `b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27` |
 | Rollback artifact | v11 SHA-256 `28b75352b8b13713aba04880111dd11b3450864a3580f355081072af4266a640` |
 | 最小学習量 | `90 * 24 = 2160` hourly rows |
 | fallback | `baseline_dow_hour_mean` |
@@ -361,7 +370,7 @@ Raw LightGBM Forecast
 
 ### 昇格とreplayの解釈
 
-- 汎用の週次候補学習は現在無効です。v14-r2は運用artifactが暗黙に置換されないよう、明示的fixed-origin復旧toolだけで生成・昇格します。
+- 週次の学習は読み取り専用ジョブで行う。運用ETLによる自動置き換えは行わない。
 - 従来の ETL 内部検証の28日間と、週次審査の評価対象27日間は別です。
 - Challenger学習は評価当日の部分実績を除外し、`target_date`より前のデータだけを使用します。
 - 検証はtimestamp重複を除いた正確な`window_days × 24`時間のcoverageを要求します。

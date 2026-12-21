@@ -56,6 +56,7 @@ def build_lead_conformal_profile(
     immediately preceding day as well as the issue day to avoid assuming its
     morning CSV was available in an earlier replay run.
     """
+    from . import d0_refit as refit
     cfg = config.get("served_interval_calibration", {})
     interval = config.get("interval_calibration", {})
     issued = _aware_timestamp(issued_at)
@@ -96,9 +97,23 @@ def build_lead_conformal_profile(
             snapshot = _read_json(path) or {}
             if not snapshot.get("series"):
                 continue
-            if (snapshot.get("model") or {}).get("artifactSha256") != artifact_hash:
-                excluded["artifact"] += 1
-                continue
+            source = (snapshot.get("model") or {}).get("artifactSha256")
+            rows = snapshot["series"]
+            if source == refit.ARTIFACT and artifact_hash in (refit.ARTIFACT, refit.REFERENCE):
+                try:
+                    control = refit.reference_rows(snapshot)
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    excluded["artifact"] += 1
+                    continue
+                if artifact_hash == refit.REFERENCE:
+                    rows = control
+            elif source != artifact_hash:
+                # Warm start from actual prior v14 issues (including D-1).
+                # Once available, B contributes its own D0 errors, never both.
+                if not (artifact_hash == refit.ARTIFACT and source == refit.REFERENCE
+                        and policy == refit.POLICY):
+                    excluded["artifact"] += 1
+                    continue
             value_key = "forecastMw"
             if snapshot.get("servingPolicyFingerprint") != policy:
                 from python.forecast.d1_component import interval_role
@@ -110,7 +125,7 @@ def build_lead_conformal_profile(
             if captured is None or captured >= issued:
                 excluded["timestamp"] += 1
                 continue
-            for row in snapshot["series"]:
+            for row in rows:
                 ts = _aware_timestamp(row.get("ts"))
                 value = _finite_float(row.get(value_key))
                 if ts is None or ts.date() != day or value is None:

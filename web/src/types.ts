@@ -451,6 +451,10 @@ export interface AIDailyReport {
     sampleHours?: number | null
     comparisonBasis?: string
     hourlyComparison?: HourlyComparison
+    d0Comparison?: {
+      version: string; sampleTargets: number; basis: string; refitMaeMw: number; referenceMaeMw: number
+      evidence: { ts: string; issuedAt: string; comparisonSha256: string }[]
+    }
     nodes: unknown[]
   }
   schemaVersion: string

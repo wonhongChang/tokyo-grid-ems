@@ -60,9 +60,20 @@ def propose(native, actual, snap, cal, model):
     day, m = t.date(), t.hour
     if not 1 <= m <= 22 or t.minute < 10 or snap["runType"] not in ("intraday", "intraday_refresh", "etl"):
         return None
+    reference = None
+    expected = NATIVE
+    if "d0Refit" in native or "d0Refit" in snap:
+        from . import d0_refit
+        try:
+            reference = d0_refit.verified_pair(native, snap)
+        except (TypeError, KeyError, ValueError, OverflowError):
+            return None
+        expected = d0_refit.ARTIFACT
+        if cal.get("modelArtifactSha256") != expected:
+            return None
     if not (native["date"] == actual["date"] == snap["targetDate"] == cal["date"] == str(day)
             and native["availability"] == actual["availability"] == "ok"
-            and native["model"]["artifactSha256"] == snap["model"]["artifactSha256"] == NATIVE
+            and native["model"]["artifactSha256"] == snap["model"]["artifactSha256"] == expected
             and native["servingPolicyFingerprint"] == snap["servingPolicyFingerprint"] == POLICY
             and 0 <= (t - moment(cal["generatedAt"])).total_seconds() <= 180):
         return None
@@ -77,6 +88,10 @@ def propose(native, actual, snap, cal, model):
             or diag["postCalibrationForecastMw"] != point["forecastMw"]
             or diag["forecastMwByStage"]["raw_lgbm"] != stage["raw_lgbm"] or diag["preCalibrationForecastMw"] != stage["pre_calibration"]):
         return None
+    # Score against the public point but keep the frozen H1 inputs and widths.
+    public = point["forecastMw"]
+    if reference is not None:
+        point = reference[h]
     base = point["forecastMw"]
     lo, hi, outer_lo, outer_hi = (point[key] for key in BANDS)
     if not 0 <= outer_lo <= lo <= base <= hi <= outer_hi or not math.isfinite(outer_hi):
@@ -91,7 +106,8 @@ def propose(native, actual, snap, cal, model):
         return None
     return dict(schema=1, model="SD-H1-P50", identity=IDENTITY, nativeGeneratedAt=t.isoformat(), targetStart=start.isoformat(),
                 targetEnd=(start+timedelta(hours=1)).isoformat(), nativeSha256=digest(native), actualSha256=digest(actual),
-                calibrationSha256=digest(cal), lastObservedStart=start.replace(hour=m-1).isoformat(), championMw=base, forecastMw=center,
+                calibrationSha256=digest(cal), lastObservedStart=start.replace(hour=m-1).isoformat(), championMw=public, forecastMw=center,
+                **(dict(h1ReferenceMw=base, h1ReferenceSha256=NATIVE, championSha256=expected) if reference is not None else {}),
                 bands={key:round(point[key]+center-base, 1) for key in BANDS})
 
 

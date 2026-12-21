@@ -14,6 +14,8 @@ On **Today**, the blue line is the production model’s forecast (the **Champion
 
 *December 12, 2026 (JST). The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
 
+The same-day curve (D0) uses LightGBM retrained through November 22, 2026. The day-ahead curve (D-1) keeps the original model.
+
 The **Next-hour forecast** (H1) is separate from the daily curve. On eligible regular intraday runs, SD-Pulse-L/1 uses recent five-minute TEPCO readings to predict average demand for the next full hour. If the inputs or prediction fail checks, the original SD-H1-P50 takes over. We compare the last H1 issue confirmed before each target hour with the original H1 and **the Champion from that run**, against the same observed demand.
 
 ## Reviewing a day

@@ -120,6 +120,7 @@ def run(repo, out, fetch=False, standalone=False):
             for point in issue["points"]:
                 h=point["hour"]
                 rows.append(dict(date=str(day),hour=h,gitAt=issue["gitAt"],originSha=sha,
+                                 championSha256=issue["championSha256"],
                                  y=float(truth[h]),champion=point["championMw"],legacy=point["championMw"],
                                  served=point["candidateMw"]))
     stats=score(rows)

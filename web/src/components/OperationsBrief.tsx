@@ -103,6 +103,7 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
   const attempted=meta ? meta.attempted : status==='unavailable'?null:['selected','abstained','failed'].includes(status)
   const model=meta?.model ?? (g.provider==='openai'?g.model:null)
   const score=v.hourlyComparison
+  const d0=v.d0Comparison
   const h1=score && score.sampleTargets>0 && score.issueIds?.length===score.sampleTargets && Number.isFinite(score.h1MaeMw) && Number.isFinite(score.championMaeMw)
   const archived=nodes.filter(isTag).filter(n=>n[0]==='details'&&!['luna','research','provenance'].includes(n[1].id))
   const buckets=[archived.filter(n=>groupIds[0].includes(n[1].id)),archived.filter(n=>groupIds[1].includes(n[1].id)),
@@ -140,6 +141,16 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
     {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
     <BandFigure rows={periods} locale={locale}/>
     {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
+    {v.actualStatus==='finalized' && d0?.version==='v14-r2-d0-20261122' && d0.basis==='last_retained_refit_before_start'
+      && d0.sampleTargets>0 && d0.evidence?.length===d0.sampleTargets
+      && Number.isFinite(d0.referenceMaeMw) && Number.isFinite(d0.refitMaeMw) &&
+      <section className="brief-reading">
+        <h2>{{ja:'当日予測の再学習効果',ko:'당일 예측 재학습 효과',en:'Same-day model comparison'}[locale]}</h2>
+        <p>{{ja:'保存された再学習モデルのうち、各時間帯の開始前に最後に算出した予測と同時刻の旧モデルを比較。公開時刻は未検証です。',
+          ko:'시간 시작 전 마지막으로 보존된 재학습 예측과 같은 시각의 기존 모델을 비교합니다. 화면 공개 시각은 확인되지 않았습니다.',
+          en:'Last retained refit before each hour versus the original model at the same time. Public delivery time not verified.'}[locale]} (n={d0.sampleTargets})</p>
+        <p>MAE · {{ja:'再学習後',ko:'재학습',en:'Refit'}[locale]} {fmt(d0.refitMaeMw,locale)} MW · {{ja:'旧モデル',ko:'기존 모델',en:'Original'}[locale]} {fmt(d0.referenceMaeMw,locale)} MW</p>
+      </section>}
     {h1 && <section className="brief-reading"><h2>{TRANSLATIONS[locale].hourly.title}</h2>
       <p>{w.h1} (n={score.sampleTargets})</p>
       <p>MAE · <HourlyScores score={score} locale={locale}/></p></section>}

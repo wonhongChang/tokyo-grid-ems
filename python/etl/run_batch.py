@@ -510,6 +510,7 @@ def build_forecast_json(
     generated_at: str | None = None,
     preserve_observed_bands: bool = False,
     d1_policy: dict | None = None,
+    d0_refit: bool = False,
 ) -> dict:
     if not fc_list:
         return {
@@ -530,6 +531,11 @@ def build_forecast_json(
                 )
             except (OSError, json.JSONDecodeError):
                 model_metadata = {}
+    if d0_refit:
+        from python.forecast import d0_refit as refit
+        if model_metadata.get("artifactSha256") != refit.REFERENCE or not model_name.startswith("lgbm_"):
+            raise ValueError("invalid D0 reference")
+        model_metadata["artifactSha256"] = refit.ARTIFACT
     lead_policy = config.get("served_interval_calibration", {})
     if (
         out_dir is not None
@@ -594,7 +600,7 @@ def build_forecast_json(
     return payload
 
 
-def _load_existing_forecast(out_dir: Path, d: date) -> tuple[list[HourlyForecast], str | None]:
+def _load_existing_forecast(out_dir: Path, d: date, *, reference=False) -> tuple[list[HourlyForecast], str | None]:
     """Load an already-published forecast for d, if it exists.
 
     Daily ETL runs after the operating day has finished.  If a forecast JSON was
@@ -607,6 +613,10 @@ def _load_existing_forecast(out_dir: Path, d: date) -> tuple[list[HourlyForecast
         return [], None
     try:
         data = json.loads(forecast_path.read_text(encoding="utf-8"))
+        series = data.get("series", [])
+        if reference:
+            from python.forecast.d0_refit import legacy_rows
+            series = legacy_rows(data)
         result = [
             HourlyForecast(
                 ts=pt["ts"],
@@ -616,7 +626,7 @@ def _load_existing_forecast(out_dir: Path, d: date) -> tuple[list[HourlyForecast
                 p99_lower_mw=pt["p99LowerMw"],
                 p99_upper_mw=pt["p99UpperMw"],
             )
-            for pt in data.get("series", [])
+            for pt in series
             if pt.get("forecastMw") is not None
         ]
         model_name = data.get("model", {}).get("name")
@@ -670,6 +680,7 @@ def _freeze_observed_forecast_hours(
     forecasts: list[HourlyForecast],
     model_name: str,
     preserve_observed_hours: bool = True,
+    *, reference: bool = False,
 ) -> tuple[list[HourlyForecast], str]:
     """Keep already-published forecasts for hours that now have actuals.
 
@@ -686,7 +697,7 @@ def _freeze_observed_forecast_hours(
     if not observed_hours:
         return forecasts, model_name
 
-    existing_forecasts, existing_model_name = _load_existing_forecast(out_dir, d)
+    existing_forecasts, existing_model_name = _load_existing_forecast(out_dir, d, reference=reference)
     if not existing_forecasts:
         return forecasts, model_name
 
@@ -2814,12 +2825,13 @@ def _write_forecast_snapshot(
     *,
     subhour: dict | None = None,
     h1_weather: pd.DataFrame | None = None,
+    published: dict | None = None,
 ) -> Path | None:
     snapshot_config = _forecast_snapshot_config(config)
     if not snapshot_config["enabled"] or not forecasts:
         return None
 
-    forecast_json = build_forecast_json(
+    forecast_json = published or build_forecast_json(
         target_date,
         forecasts,
         config,
@@ -2890,6 +2902,10 @@ def _write_forecast_snapshot(
         snapshot["intervalCalibration"] = forecast_json["intervalCalibration"]
     if forecast_json.get("d1PointPolicy") is not None:
         snapshot["d1PointPolicy"] = forecast_json["d1PointPolicy"]
+    if forecast_json.get("d0Refit") is not None:
+        snapshot["d0Refit"] = forecast_json["d0Refit"]
+    if forecast_json.get("d0Fallback") is not None:
+        snapshot["d0Fallback"] = forecast_json["d0Fallback"]
     if stage_forecasts:
         snapshot["forecastBuild"] = {
             "stageSummary": _forecast_stage_summary(stage_forecasts),
@@ -3396,6 +3412,12 @@ def _write_operational_calibration_snapshot(
     return snapshot_path
 
 
+def _publish_calibration(out_dir, target_date, calibration_payload, config):
+    write_json(out_dir / "reports" / "internal" / "operational-calibration" /
+               f"{target_date.isoformat()}.json", calibration_payload)
+    _write_operational_calibration_snapshot(out_dir, target_date, calibration_payload, config)
+
+
 def _apply_intraday_residual_correction(
     out_dir: Path,
     target_date: date,
@@ -3404,11 +3426,13 @@ def _apply_intraday_residual_correction(
     config: dict,
     cache: pd.DataFrame | None = None,
     stage_forecasts: dict[str, list[HourlyForecast]] | None = None,
+    *, staged: list | None = None, reference: bool = False,
 ) -> tuple[list[HourlyForecast], str]:
     """Adjust the remaining hours of today's forecast using observed residuals."""
     actual_series = _load_actual_series(out_dir, target_date)
     previous_actual_series = _load_actual_series(out_dir, target_date - timedelta(days=1))
-    previous_forecasts, _ = _load_existing_forecast(out_dir, target_date - timedelta(days=1))
+    previous_forecasts, _ = _load_existing_forecast(
+        out_dir, target_date - timedelta(days=1), reference=reference)
     inference_features = None
     if cache is not None and not cache.empty:
         try:
@@ -3463,20 +3487,10 @@ def _apply_intraday_residual_correction(
             calibration_metadata.get("terminalAdjustmentsByHour"),
         ),
     }
-    write_json(
-        out_dir
-        / "reports"
-        / "internal"
-        / "operational-calibration"
-        / f"{target_date.isoformat()}.json",
-        calibration_payload,
-    )
-    _write_operational_calibration_snapshot(
-        out_dir,
-        target_date,
-        calibration_payload,
-        config,
-    )
+    if staged is None:
+        _publish_calibration(out_dir, target_date, calibration_payload, config)
+    else:
+        staged.append(calibration_payload)
 
     if not correction.applied:
         return forecasts, model_name
@@ -3548,6 +3562,78 @@ def _apply_intraday_residual_correction(
         f"{non_business_evening_positive_note}"
     )
     return correction.forecasts, corrected_model_name
+
+
+def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, preserve):
+    """Prepare both arms in memory. Commit diagnostics only for the published arm."""
+    from python.forecast import d0_refit as refit
+
+    active = (os.environ.get("TGEMS_D0_REFIT") == "1" and preserve
+              and today >= refit.FIRST_DAY and "raw_lgbm" in control.stages)
+
+    def correct(build, reference):
+        diagnostics = []
+        points, name = _apply_intraday_residual_correction(
+            out_dir, today, build.forecasts, build.model_name, config, cache,
+            stage_forecasts=build.stages, staged=diagnostics, reference=reference,
+        )
+        return points, name, diagnostics
+
+    def render(arm, stamp, *, challenger=False, comparison=False):
+        points, name = _freeze_observed_forecast_hours(
+            out_dir, today, arm[0], arm[1], preserve, reference=comparison)
+        payload = build_forecast_json(today, points, config, name, out_dir=out_dir,
+                                      generated_at=stamp, preserve_observed_bands=preserve,
+                                      d0_refit=challenger)
+        return points, name, payload
+
+    baseline = correct(control, True)
+    chosen, diagnostics = control, baseline[2]
+    selected = None
+    reason = None
+    if active:
+        try:
+            if not diagnostics:
+                raise ValueError("missing_reference_diagnostics")
+            model = refit.load(config, out_dir)
+            candidate = _build_forecast_pipeline(
+                model, cache, today, n_weeks, min_samples, config,
+                _make_adjuster(config), _make_guard(config), _make_midday_guard(config),
+                _make_localized_shape_spike_guard(config), _make_same_regime_calibrator(config, out_dir),
+            )
+            if "raw_lgbm" not in candidate.stages:
+                raise ValueError("refit_inference")
+            replacement = correct(candidate, False)
+            if not replacement[2]:
+                raise ValueError("missing_refit_diagnostics")
+            stamp = ts_now()
+            reference = render(baseline, stamp, comparison=True)[2]
+            result = render(replacement, stamp, challenger=True)
+            refit.attach(result[2], reference, stamp, _load_observed_actual_hours(out_dir, today))
+            chosen, diagnostics, selected = candidate, replacement[2], result
+            print(f"[D0] selected={refit.EDITION} sha={refit.ARTIFACT} reference={refit.REFERENCE}")
+        except Exception as exc:
+            reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else type(exc).__name__
+            print(f"[WARN] D0 refit unavailable: {reason}; retaining v14", file=sys.stderr)
+    if selected is None:
+        stamp = ts_now()
+        selected = render(baseline, stamp)
+        if reason:
+            selected[2]["d0Fallback"] = {"version": refit.EDITION, "reason": reason}
+        # Rollback never repaints published hours. Keep their simultaneous
+        # controls for the next day's residual, even across multiple OFF runs.
+        if preserve and today >= refit.FIRST_DAY:
+            old = _read_json_payload(out_dir / "forecast" / f"{today}.json") or {}
+            if "d0Refit" in old or "d0Carry" in old:
+                try:
+                    refit.keep_control(old, selected[2], _load_observed_actual_hours(out_dir, today))
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    print("[WARN] Original carry history unavailable", file=sys.stderr)
+    if diagnostics:
+        if active:
+            diagnostics[0]["modelArtifactSha256"] = selected[2]["model"].get("artifactSha256")
+        _publish_calibration(out_dir, today, diagnostics[0], config)
+    return chosen, *selected, stamp
 
 
 def _write_forecast_accuracy_report(out_dir: Path) -> None:
@@ -3953,27 +4039,15 @@ def _run_status_only(
         config, adjuster, guard, midday_guard, localized_shape_guard,
         same_regime_calibrator,
     )
-    today_fc, today_model = today_build.forecasts, today_build.model_name
-    today_fc, today_model = _apply_intraday_residual_correction(
-        out_dir,
-        today,
-        today_fc,
-        today_model,
-        config,
-        extended_with_actuals,
-        stage_forecasts=today_build.stages,
-    )
-    today_fc, today_model = _freeze_observed_forecast_hours(
-        out_dir, today, today_fc, today_model, preserve_observed_forecast_hours
-    )
-
     # Tomorrow's forecast: same injected cache gives lag_24h (today) when available
     tomorrow_build = _build_forecast_pipeline(
         forecaster, tomorrow_with_lag_fallbacks, tomorrow, n_weeks, min_samples,
         config, adjuster, guard, midday_guard, localized_shape_guard,
         same_regime_calibrator,
     )
-    snapshot_generated_at = ts_now()
+    today_build, today_fc, today_model, today_payload, snapshot_generated_at = _serve_today(
+        out_dir, today, today_build, extended_with_actuals, config, n_weeks, min_samples,
+        preserve_observed_forecast_hours)
     tomorrow_build = _select_tomorrow_point(tomorrow_build, config, out_dir, tomorrow, snapshot_generated_at)
     tomorrow_fc, tomorrow_model = tomorrow_build.forecasts, tomorrow_build.model_name
     snapshot_run_type = (
@@ -3988,10 +4062,7 @@ def _run_status_only(
             subhour = subhour_observation(text, received, datetime.fromisoformat(snapshot_generated_at))
         except Exception as exc:
             print(f"[WARN] Optional five-minute observation skipped: {type(exc).__name__}", file=sys.stderr)
-    write_json(out_dir / "forecast" / f"{today.isoformat()}.json",
-               build_forecast_json(today, today_fc, config, today_model, out_dir=out_dir,
-                                   generated_at=snapshot_generated_at,
-                                   preserve_observed_bands=preserve_observed_forecast_hours))
+    write_json(out_dir / "forecast" / f"{today.isoformat()}.json", today_payload)
     write_json(out_dir / "forecast" / f"{tomorrow.isoformat()}.json",
                build_forecast_json(tomorrow, tomorrow_fc, config, tomorrow_model, out_dir=out_dir,
                                    generated_at=snapshot_generated_at, d1_policy=tomorrow_build.metadata.get("d1PointPolicy")))
@@ -4008,6 +4079,7 @@ def _run_status_only(
         today_build.metadata,
         subhour=subhour,
         h1_weather=extended_with_actuals,
+        published=today_payload,
     )
     _write_forecast_snapshot(
         out_dir,
@@ -4265,32 +4337,17 @@ def main() -> None:
         config, adjuster, guard, midday_guard, localized_shape_guard,
         same_regime_calibrator,
     )
-    today_fc, today_model = today_build.forecasts, today_build.model_name
-    today_fc, today_model = _apply_intraday_residual_correction(
-        out_dir,
-        today,
-        today_fc,
-        today_model,
-        config,
-        extended_with_actuals,
-        stage_forecasts=today_build.stages,
-    )
-    today_fc, today_model = _freeze_observed_forecast_hours(
-        out_dir, today, today_fc, today_model,
-        preserve_observed_hours=True,
-    )
     tomorrow_build = _build_forecast_pipeline(
         forecaster, tomorrow_with_lag_fallbacks, tomorrow, n_weeks, min_samples,
         config, adjuster, guard, midday_guard, localized_shape_guard,
         same_regime_calibrator,
     )
-    snapshot_generated_at = ts_now()
+    today_build, today_fc, today_model, today_payload, snapshot_generated_at = _serve_today(
+        out_dir, today, today_build, extended_with_actuals, config, n_weeks, min_samples, True)
     tomorrow_build = _select_tomorrow_point(tomorrow_build, config, out_dir, tomorrow, snapshot_generated_at)
     tomorrow_fc, tomorrow_model = tomorrow_build.forecasts, tomorrow_build.model_name
     snapshot_run_type = "etl"
-    write_json(out_dir / "forecast" / f"{today.isoformat()}.json",
-               build_forecast_json(today, today_fc, config, today_model, out_dir=out_dir,
-                                   generated_at=snapshot_generated_at, preserve_observed_bands=True))
+    write_json(out_dir / "forecast" / f"{today.isoformat()}.json", today_payload)
     write_json(out_dir / "forecast" / f"{tomorrow.isoformat()}.json",
                build_forecast_json(tomorrow, tomorrow_fc, config, tomorrow_model, out_dir=out_dir,
                                    generated_at=snapshot_generated_at, d1_policy=tomorrow_build.metadata.get("d1PointPolicy")))
@@ -4305,6 +4362,7 @@ def main() -> None:
         True,
         today_build.stages,
         today_build.metadata,
+        published=today_payload,
     )
     _write_forecast_snapshot(
         out_dir,

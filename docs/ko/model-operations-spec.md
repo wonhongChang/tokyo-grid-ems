@@ -8,6 +8,14 @@
 
 ---
 
+## 당일 예측선과 대조 기록
+
+당일 메인 예측선(D0)은 2026년 11월 22일까지의 데이터로 다시 학습한 LightGBM을 사용합니다. 내일 예측(D-1)은 기존 모델을 유지합니다. 정규 발행에서는 모델 파일·설정·24시간 예측과 구간을 검사한다. 검증에 실패하면 같은 실행의 기존 모델을 사용한다. 이미 관측된 시간은 예측과 구간을 보존한다. 구간 보정은 전환 이전 실제 이력으로 시작하고 이후 새 D0는 자기 발행 오차를, D-1은 병렬로 계산된 구모델 오차를 사용한다.
+
+2026-11-24~12-20 과거 재생: 27일, 시작 전 457회 발행 6,090건의 MAE 1,096.3→1,017.8 MW. 실제 배포 성적이 아니다. 보고서의 D0 비교는 확정 실측과 각 시간 시작 전 마지막으로 보존된 재학습 발행을 대조한다. Git 반영·화면 공개 시각은 보증하지 않는다.
+
+GitHub 변수 `TGEMS_D0_REFIT=1` 및 Windows 운영 오버레이에서 사용한다. 복귀하려면 GitHub 값을 0으로 바꾸고 Windows 운영 루트에 `data/raw/.d0-refit.disabled`를 만든다. 다음 정상 발행에서 버전 및 H1 원장을 확인한다. 과거 발행은 유지한다.
+
 ## 다음 한 시간 예측(H1): SD-Pulse-L/1과 SD-H1-P50
 
 정규 발행에서만 `TGEMS_H1_ISSUE` 미설정·빈 값은 기본 활성, `0`은 비활성, 잘못된 값은 안전하게 비활성으로 처리한다. 대기·비활성·발행 누락·사전 발행 확인은 Pages 배포 정상과 별개다. 현재 실행의 상태 기록이 없으면 미확인으로 표시하며, 늦은 기록은 소급 발행하거나 채점하지 않는다.
@@ -42,7 +50,8 @@ JST 발행 시각이 01~22시이고 분이 10 이상일 때, 직전 완료 시�
 | 후처리 | `python/forecast/adjustment.py`, `python/forecast/intraday_correction.py` |
 | 운영 contract | `v14-r2-source-robust-day-ahead` |
 | 구간 contract | `q025_q50_q975_p95_v14_source_robust_day_ahead` |
-| Champion artifact | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
+| D-1 / H1 reference | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
+| D0 · `v14-r2-d0-20261122` | SHA-256 `b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27` |
 | Rollback artifact | v11 SHA-256 `28b75352b8b13713aba04880111dd11b3450864a3580f355081072af4266a640` |
 | 최소 학습량 | `90 * 24 = 2160` hourly rows |
 | fallback | `baseline_dow_hour_mean` |
@@ -377,7 +386,7 @@ Raw LightGBM Forecast
 
 ### 승격과 리플레이 해석
 
-- 일반 주간 후보 학습은 현재 비활성입니다. v14-r2는 운영 artifact가 조용히 교체되지 않도록 명시적 고정 시점 복구 도구로만 생성·승격합니다.
+- 주간 학습은 읽기 전용 작업에서 수행하며 운영 ETL은 가중치를 자동 교체하지 않는다.
 - 기존 ETL 내부 검증의 28일 창과 주간 후보 평가의 27일 표본은 별개다.
 - Challenger 학습은 평가 당일의 부분 실측을 제외하고 `target_date` 이전 데이터만 사용합니다.
 - 검증은 timestamp 중복을 제거한 `window_days × 24`시간의 완전한 coverage를 요구합니다.

@@ -106,7 +106,7 @@ def attach(public_dir, reports, key, budget, *, retained=()):
             status = "failed" if budget.get("used", 0) > before else "input_unavailable"
     if retained:
         # Repair only missing locales. Never attach today's ETL state to an old issue.
-        context = {k:view[k] for k in ("actualStatus","sampleHours","comparisonBasis","hourlyComparison") if k in view}
+        context = {k:view[k] for k in ("actualStatus","sampleHours","comparisonBasis","hourlyComparison","d0Comparison") if k in view}
     else:
         day = brief["day"]
         points = {rid[6:]:r["cells"]["actual"] for rid,r in brief["rows"].items() if rid.startswith("point/")}
@@ -120,6 +120,16 @@ def attach(public_dir, reports, key, budget, *, retained=()):
             finality = "unknown"
         context = dict(actualStatus=finality, sampleHours=len(points) if brief["state"] in ("daily_report_full","partial") else None,
                        comparisonBasis="retrospective_same_target")
+        if finality == "finalized":
+            try:
+                from python.forecast.d0_refit import retained_comparison
+                actual = json.loads((public_dir/"actual"/(day+".json")).read_bytes())
+                if relations.live._fingerprint_json_values(actual) == brief["sources"]["actual"].get("fingerprint"):
+                    comparison = retained_comparison(public_dir, day, actual)
+                    if comparison:
+                        context["d0Comparison"] = comparison
+            except (ImportError, OSError, TypeError, ValueError, KeyError, OverflowError):
+                pass  # Incomplete comparison evidence must not block the daily report.
         if (public_dir/"ops/hourly-next"/day).is_dir():
             try:
                 from scripts.hourly_delivery import finalized_comparison

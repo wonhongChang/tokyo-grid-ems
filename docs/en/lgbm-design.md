@@ -8,13 +8,15 @@ Operational reference: [Model operations specification](model-operations-spec.md
 
 ---
 
+The same-day curve (D0) uses LightGBM retrained through November 22, 2026. The day-ahead curve (D-1) keeps the original model. [D0 · v14-r2-d0-20261122](model-operations-spec.md)
+
 ## Next-hour forecast (H1): SD-Pulse-L/1 and SD-H1-P50
 
 **SD-Pulse-L/1** uses completed hourly demand, similar historical days, temperature and the latest and mean five-minute readings so far this hour. It predicts the next hourly mean, not an instantaneous reading. The initial release freezes the 2026-12-13 model trained through 2026-12-11. It does not change the daily curve or intervals.
 
 **Development replay, not live performance.** Next-hour MAE (SD-H1-P50 → L): 563.1 → 351.4 MW across 287 matched issues on 2026-11-29 to 12-19, using weekly model snapshots and monthly ZIP readings with a simulated 10-minute lag. On 2026-12-20, 13 matched issues with actual receipt records gave 1,473.7 → 350.3 MW. One day cannot establish live performance.
 
-**SD-H1-P50 (reference and fallback).** A frozen hourly LightGBM (Huber loss) predicts the change from the last completed hourly mean using two recent hourly changes, the calendar, Japanese holidays and the issue clock. Its direct forecast and the same run's Champion Post are averaged 50:50. The training cutoffs for this hourly model and the Champion exclude 2026-08-01 and later. No five-minute demand or new feed is used.
+**SD-H1-P50 (reference and fallback).** A frozen hourly LightGBM (Huber loss) predicts the change from the last completed hourly mean using two recent hourly changes, the calendar, Japanese holidays and the issue clock. It averages its direct estimate and the original August model's post-correction point from that same run. This input stays fixed across the D0 switch. The public D0 value is the scoring comparator. No five-minute inputs are used. The mix stays 50:50; the original anchor has a training cutoff of 2026-08-01.
 
 Historical replay (2026-10-15 to 2026-11-27): 651 pre-start issues over 44 dates, MAE 594.7 → 445.6 MW; lower on 40/44 dates. These are development results, not live scores. Replacing one point worsened adjacent ramps, so the estimate is not joined to the daily curve. Archived interval widths are inherited, not independently calibrated.
 
@@ -168,8 +170,8 @@ The rejected v14-r1 path is documented in [v14 Champion-Preserving Calibration](
 
 1. ETL loads confirmed historical TEPCO data from monthly ZIP files.
 2. Weather enrichment fills recent JMA AMeDAS observations, historical Open-Meteo archive values, official JMA forecast temperatures, and humidity fallback fields.
-3. Full ETL keeps the current Champion. Generic scheduled Challenger training is disabled during v14-r2 stabilization; a new artifact requires explicit leakage-safe D0/D-1 replay and promotion.
-4. The promoted model is saved to `web/public/.lgbm_model.pkl`; status/intraday workflows only reload this Champion.
+3. Weekly training runs separately with read-only permissions. ETL never automatically replaces the weights.
+4. The D-1 and H1 anchor remains `web/public/.lgbm_model.pkl`. D0 loads a separate verified artifact.
 5. Recent actual JSON files are injected into the cache and persisted to fill gaps before the monthly ZIP is updated.
 6. Today's forecast is generated and adjusted with intraday residual correction.
 7. Tomorrow's forecast is generated using the same enriched cache.

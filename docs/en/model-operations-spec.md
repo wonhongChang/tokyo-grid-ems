@@ -8,6 +8,14 @@ Architecture boundaries: [Production model design](lgbm-design.md) · [Read-only
 
 ---
 
+## Same-day forecast and paired control
+
+The same-day curve (D0) uses LightGBM retrained through November 22, 2026. The day-ahead curve (D-1) keeps the original model. Each regular run checks the artifact, configuration and all 24 points and intervals. A failed check falls back to the original model computed in that run. Already observed hours keep their published points and bands. Interval calibration starts from pre-switch history, then uses the new issues for D0 and the parallel original estimates for D-1.
+
+Development replay, Nov 24 to Dec 20, 2026: 27 days, 457 issues and 6,090 pre-start forecasts, MAE 1,096.3 to 1,017.8 MW. This is not live performance. The report pairs finalized observations with the last retained refit generated before each target and its simultaneous control, not a verified publication time.
+
+Enable with GitHub variable `TGEMS_D0_REFIT=1` and the Windows release overlay. To roll back, set the variable to 0 and create `data/raw/.d0-refit.disabled` in the Windows operations root. Check the model version and H1 ledger after the next regular issue. Never rewrite earlier issues.
+
 ## Next-hour forecast (H1): SD-Pulse-L/1 and SD-H1-P50
 
 Only a regular writer defaults on: missing or empty `TGEMS_H1_ISSUE` enables issuance; `0` disables it, and an invalid value fails closed. Waiting, disabled, missed and verified issuance are separate from the health of Pages. With no current run receipt the state is unknown. A late record is not scored or backfilled.
@@ -42,7 +50,8 @@ Operational rules:
 | Post-processing | `python/forecast/adjustment.py`, `python/forecast/intraday_correction.py` |
 | Production contract | `v14-r2-source-robust-day-ahead` |
 | Interval contract | `q025_q50_q975_p95_v14_source_robust_day_ahead` |
-| Champion artifact | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
+| D-1 / H1 reference | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
+| D0 · `v14-r2-d0-20261122` | SHA-256 `b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27` |
 | Rollback artifact | v11 SHA-256 `28b75352b8b13713aba04880111dd11b3450864a3580f355081072af4266a640` |
 | Minimum training rows | `90 * 24 = 2160` hourly rows |
 | Fallback | `baseline_dow_hour_mean` |
@@ -363,7 +372,7 @@ Every guard should have a cap, shrinkage, and metadata footprint.
 
 ### Promotion and replay semantics
 
-- Generic weekly candidate training is currently disabled. v14-r2 is built and promoted only through explicit fixed-origin recovery tools so the production artifact cannot be silently replaced.
+- Weekly training runs separately with read-only permissions. ETL never automatically replaces the weights.
 - The legacy ETL validation window of 28 days is separate from the 27 scored dates in the weekly screen.
 - Challenger training excludes partial target-day observations and uses only rows before `target_date`.
 - Validation requires duplicate-free coverage of exactly `window_days × 24` hours.

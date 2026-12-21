@@ -56,8 +56,15 @@ def replay(model: dp.Model, published: datetime, snapshot: dict, native: dict,
             or not all(doc["date"] == day for doc in (native, actual, calibration))
             or not all(doc["availability"] == "ok" for doc in (actual, native))):
         raise ValueError("Not a regular Same-day issue")
+    expected = NATIVE
+    if "d0Refit" in native or "d0Refit" in snapshot:
+        from ..forecast import d0_refit
+        d0_refit.verified_pair(native, snapshot)
+        expected = d0_refit.ARTIFACT
+        if calibration.get("modelArtifactSha256") != expected:
+            raise ValueError("D0 calibration mismatch")
     if (snapshot["series"] != native["series"]
-            or any(doc["model"]["artifactSha256"] != NATIVE
+            or any(doc["model"]["artifactSha256"] != expected
                    or doc["servingPolicyFingerprint"] != POLICY for doc in (snapshot, native))
             or not 0 <= (issued - moment(calibration["generatedAt"])).total_seconds() <= 180):
         raise ValueError("Native series, policy or calibration mismatch")
@@ -85,7 +92,7 @@ def replay(model: dp.Model, published: datetime, snapshot: dict, native: dict,
     history = dp.daily_load(cache.loc[prior])
     estimates = dp.predict(model, issued, obs, history, points)
     return {
-        "candidate": dp.MODEL, "cutoffExclusive": str(model.cutoff),
+        "candidate": dp.MODEL, "cutoffExclusive": str(model.cutoff), "championSha256": expected,
         "generatedAt": issued.isoformat(), "gitAt": published.astimezone(dp.JST).isoformat(),
         "lastObservedHour": max(obs, default=None),
         "points": [{"hour": h, "championMw": value, "candidateMw": estimates[h]}

@@ -44,6 +44,7 @@ interface Translations {
   latestDataSubtitle: string
   forecastSubtitle: string
   championForecast: string; d1Raw: string; sameDayObserved: string; forecastBuilt: string; publicationUnknown: string
+  d0Refit: string
   severityCritical: string
   severityWarning: string
   severityInfo: string
@@ -111,6 +112,7 @@ const KO: Translations = {
   latestDataSubtitle: '실적 포함 최신 데이터',
   forecastSubtitle: '대상일의 공개 예측',
   championForecast: 'LightGBM Champion · 운영 보정을 적용한 하루 예측', d1Raw: 'LightGBM · 이번 D-1 갱신은 Raw 중심값 사용', sameDayObserved: '당일 잠정 실측과 공개 예측',
+  d0Refit: '남은 시간 예측 · 2026년 11월 22일까지 학습한 LightGBM',
   forecastBuilt: '예측 생성', publicationUnknown: '원 발행 시각 미확인',
   severityCritical: '위험',
   severityWarning: '경고',
@@ -179,6 +181,7 @@ const EN: Translations = {
   latestDataSubtitle: 'Latest data with actual measurements',
   forecastSubtitle: 'Published forecast for the target date',
   championForecast: 'LightGBM Champion · daily forecast with serving adjustments', d1Raw: 'LightGBM · raw center for this D-1 update', sameDayObserved: 'Provisional observations and published forecast',
+  d0Refit: 'Remaining hours · LightGBM trained through Nov 22, 2026',
   forecastBuilt: 'Forecast generated', publicationUnknown: 'Original publication time unverified',
   severityCritical: 'Danger',
   severityWarning: 'Warning',
@@ -247,6 +250,7 @@ const JA: Translations = {
   latestDataSubtitle: '実績含む最新データ',
   forecastSubtitle: '対象日の公開予測',
   championForecast: 'LightGBM Champion・運用補正を適用した日別予測', d1Raw: 'LightGBM・今回のD-1更新は補正前の中心値を使用', sameDayObserved: '当日の暫定実績と公開予測',
+  d0Refit: '今後の予測 · 2026年11月22日までのデータで学習したLightGBM',
   forecastBuilt: '予測生成', publicationUnknown: '当初の公開時刻は未確認',
   severityCritical: '危険',
   severityWarning: '警告',

@@ -144,10 +144,19 @@ def compute(
     f = f"{day}.json"
     status = read(base / "status.json")
     inc = read(base / "forecast" / f)
+    # The separate preview experiment remains on its original weights.
+    # Its old public permit must never cross a D0 model transition.
+    expected = CHAMPION
+    if "d0Refit" in inc:
+        from python.forecast import d0_refit
+        d0_refit.reference_rows(inc)
+        if prestart_only:
+            raise ValueError("public trial not approved for refit")
+        expected = d0_refit.ARTIFACT
     if (
         status["today"]["date"] != ds
         or inc.get("date") != ds
-        or inc["model"].get("artifactSha256") != CHAMPION
+        or inc["model"].get("artifactSha256") != expected
     ):
         raise ValueError("rollover or champion mismatch")
     policy = rb.serving_policy_fingerprint(cfg)
@@ -279,13 +288,14 @@ def compute(
             cfg,
             effective,
             stage_forecasts=built.stages,
+            reference=True,
         )
         diagnostic = read(
             scratch / "reports" / "internal" / "operational-calibration" / f
         )
         if len(diagnostic["hourlyDiagnostics"]) != 24:
             raise ValueError("missing native correction")
-        fc, name = rb._freeze_observed_forecast_hours(scratch, day, fc, name, True)
+        fc, name = rb._freeze_observed_forecast_hours(scratch, day, fc, name, True, reference=True)
         generated = clock().astimezone(src.JST)
         if generated.date() != day or generated.hour != issue.hour:
             raise ValueError("slot expired")
