@@ -98,6 +98,8 @@ ETL 컨테이너에는 프로젝트 보고서 키와 명시한 설정만 전달�
 
 같은 작업의 `departure.json`은 직전 7일의 정규 발행을 W로 재생한다. `legacy`는 당시 D0, `served`는 실제 공개값이 아닌 모의 W다. 전체·최근접 및 08시를 포함한 대상 시간별 수정 손실을 확인한다. `latest`는 신규 학습본이며, 4주 전 입력으로 다시 학습한 `evaluated`의 점수로 승격할 수 없다.
 
+학습·채점은 완료되고 W만 실패한 경우 같은 주 안에 수동 실행 옵션 `shadow_only`를 선택한다. 이때 W의 주간 근거만 보관하며 학습본과 점수는 원래 실행에서 찾는다. 두 실행의 `labelSha`를 대조한다.
+
 성능 저하 Champion의 복구 승격은 [모델 승격 및 성능 저하 Champion 정책](model-promotion-policy.md)을 따른다. temporal recovery gate, 보조 기간, drift, shadow 근거, 명시적 승인이 모두 있어야 하는 fail-closed 경로다.
 
 ### 5.1 승격 상태

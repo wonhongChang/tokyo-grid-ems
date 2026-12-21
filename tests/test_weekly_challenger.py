@@ -122,6 +122,9 @@ def test_workflow_cannot_publish():
     assert workflow["permissions"] == {"contents": "read"}
     assert workflow[True]["schedule"] == [{"cron": "45 2 * * 1"}]
     assert "python -m python.eval.weekly_challenger" in text
+    assert workflow[True]["workflow_dispatch"]["inputs"]["shadow_only"]["default"] is False
+    fit, = [s for s in workflow["jobs"]["review"]["steps"] if "python -m python.eval.weekly_challenger" in s.get("run","")]
+    assert fit["if"] == "github.event_name == 'schedule' || !inputs.shadow_only"
     assert "git push" not in text and "run_batch" not in text
     assert "persist-credentials: false" in text and "if: always()" in text
 

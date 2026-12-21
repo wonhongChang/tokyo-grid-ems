@@ -96,7 +96,11 @@ def replay(model: dp.Model, published: datetime, snapshot: dict, native: dict,
 def from_commit(model: dp.Model, commit: str) -> dict:
     if not re.fullmatch("[0-9a-f]{40}", commit):
         raise ValueError("Expected a full data commit SHA")
-    ts = int(_git("show", "-s", "--format=%ct", commit))
+    # 'git show -s' can prefetch an unrelated diff even with patch output
+    # disabled. Read only the commit header, never the author's timestamp.
+    header = _git("cat-file", "commit", commit).split(b"\n\n", 1)[0]
+    committer, = (line for line in header.splitlines() if line.startswith(b"committer "))
+    ts = int(committer.rsplit(b" ", 2)[1])
     published = datetime.fromtimestamp(ts, dp.JST)
     day = str(published.date())
     paths = _git("diff-tree", "--no-commit-id", "--no-renames", "--diff-filter=A", "--name-only", "-r",

@@ -98,6 +98,8 @@ The ETL container receives only the project report key and explicitly listed set
 
 The same run produces `departure.json` from the preceding seven days of regular issues. Here `legacy` is the issued D0; `served` simulates W and was not published. Check all issues, closest and target-hour revision damage, especially 08 JST. Never assign the four-week-older refit's (`evaluated`) score to the fresh `latest` artifact.
 
+If fitting and scoring completed and only W failed, dispatch with `shadow_only` in the same week. This archives just W evidence. Retain the original run for models and scores and verify matching `labelSha` across the two runs.
+
 Degraded-Champion recovery criteria are defined in the [Model Promotion and Degraded Champion Policy](model-promotion-policy.md). Recovery is fail-closed: a candidate must pass temporal recovery gates, auxiliary windows, drift, shadow evidence, and explicit approval.
 
 ### 5.1 Promotion Status

@@ -80,12 +80,25 @@ def score(rows):
                           for h in sorted({r["hour"] for r in rows})})
 
 
-def run(repo, out, fetch=False):
-    report=json.loads((out/"report.json").read_bytes())
-    tip=report["dataSha"]
+def run(repo, out, fetch=False, standalone=False):
+    if standalone:
+        out.mkdir(parents=True, exist_ok=False)
+        tip=weekly._git(repo,"rev-parse","HEAD")
+    else:
+        report=json.loads((out/"report.json").read_bytes())
+        tip=report["dataSha"]
     origins=weekly._origins(repo,tip)
-    monday=datetime.fromisoformat(report["latest"]["capturedAt"]).date()
-    labels=weekly._finalized(repo,report["labelSha"],monday)
+    if standalone:
+        latest=datetime.fromtimestamp(int(weekly._git(repo,"log","-1","--format=%ct",tip)), replay.dp.JST)
+        monday=latest.date()-timedelta(days=latest.weekday())
+        anchor=weekly._last(origins,monday,7,11)
+        if not anchor:
+            raise ValueError("missing Monday snapshot")
+        label_sha=anchor[1]
+    else:
+        monday=datetime.fromisoformat(report["latest"]["capturedAt"]).date()
+        label_sha=report["labelSha"]
+    labels=weekly._finalized(repo,label_sha,monday)
     days=[monday-timedelta(days=i) for i in range(7,0,-1)]
     commits=[(d,sha) for d in days for at,sha in origins.get(d,[]) if at.hour<23]
     missing={str(d):"missing_regular_origin" for d in days if not origins.get(d)}
@@ -113,7 +126,7 @@ def run(repo, out, fetch=False):
     weekly._write(out/"departure-rows.json",rows)
     weekly._write(out/"departure.json",dict(
         scope="retrospective W shadow, Git availability only; legacy=D0 and served=simulated W",
-        model=replay.dp.MODEL,dataSha=tip,trainingTree=replay.TRAINING_TREE,
+        model=replay.dp.MODEL,dataSha=tip,trainingTree=replay.TRAINING_TREE,labelSha=label_sha,
         hashes={j:hashlib.sha256(b.model_to_string().encode()).hexdigest() for j,b in model.boosters.items()},
         exclusions=missing,**stats))
     if missing:
@@ -128,5 +141,6 @@ if __name__=="__main__":
     parser.add_argument("--repo",type=Path,required=True)
     parser.add_argument("--out",type=Path,required=True)
     parser.add_argument("--prefetch",action="store_true")
+    parser.add_argument("--standalone",action="store_true",help="Retry the W audit without fitting v14")
     args=parser.parse_args()
-    run(args.repo.resolve(),args.out.resolve(),args.prefetch)
+    run(args.repo.resolve(),args.out.resolve(),args.prefetch,args.standalone)

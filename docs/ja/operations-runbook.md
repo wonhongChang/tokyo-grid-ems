@@ -98,6 +98,8 @@ ETL コンテナにはプロジェクトのレポート用キーと明示した�
 
 同じ実行の `departure.json` は、直近7日分の定時発行を W で再現した結果です。`legacy` は当時の D0、`served` は公表値ではなく W の試算です。全発行、直前の予測、8時を含む対象時間別の修正による損失を確認します。新しい学習結果 `latest` に、4週前の入力で再学習した `evaluated` の成績は引き継げません。
 
+学習・評価が完了し、W だけが失敗した場合は同じ週に手動実行で `shadow_only` を選択します。W の検証結果のみを保存するため、学習済みモデルと成績は元の実行から取得し、両方の `labelSha` が一致することを確認します。
+
 性能低下Championの復旧昇格は[モデル昇格および性能低下Championポリシー](model-promotion-policy.md)に従います。temporal recovery gate、補助window、drift、shadow証拠、明示承認をすべて要求するfail-closed経路です。
 
 ### 5.1 Promotion status

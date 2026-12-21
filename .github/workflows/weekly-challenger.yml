@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '45 2 * * 1' # Monday 11:45 JST, after morning ETL
   workflow_dispatch:
+    inputs:
+      shadow_only:
+        description: 'Retry W audit only, without training or scoring the weekly v14 pair'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,14 +40,19 @@ jobs:
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/history.git"
           test "$(( $(date +%s) - $(git -C "$RUNNER_TEMP/history.git" log -1 --format=%ct) ))" -lt 21600
       - name: Train latest and evaluate older cohort independently
+        if: github.event_name == 'schedule' || !inputs.shadow_only
         run: |
           python -m python.eval.weekly_challenger --repo "$RUNNER_TEMP/history.git" --out "$RUNNER_TEMP/review"
           jq '{status,scope,limitations,dataSha,cutoff,cutoffAgeDays,ageAlert,latest: .latest.status,horizons: .horizons | map_values({days,decision,reasons,maeGainPct,absoluteErrorSavedMw})}' "$RUNNER_TEMP/review/report.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Replay read-only W shadow and audit harmful revisions by target
+        env:
+          SHADOW_ONLY: ${{ inputs.shadow_only }}
         run: |
           repo="$RUNNER_TEMP/history.git"
           git -C "$repo" fetch --no-tags --depth=1 --filter=blob:none origin 105312383ef238ba66ce2b32225db374abf975f4
-          python -m python.eval.weekly_departure --repo "$repo" --out "$RUNNER_TEMP/review" --prefetch
+          flags=()
+          if [ "$SHADOW_ONLY" = true ]; then flags+=(--standalone); fi
+          python -m python.eval.weekly_departure --repo "$repo" --out "$RUNNER_TEMP/review" --prefetch "${flags[@]}"
           jq '{scope,all: .allIssues.n,closest: .closest.n,eight: (.byTarget["8"] | {championRevision,wRevision})}' "$RUNNER_TEMP/review/departure.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Retain dated manifests, artifacts and paired evidence
         if: always()
