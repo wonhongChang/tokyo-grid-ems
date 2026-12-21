@@ -350,6 +350,7 @@ function ForecastTab({ date, summary, showBands = false, hourlyNext }: {
         {!forecast.error && summary?.forecastBuiltAt && <p className="forecast-time">
           <span>{t.forecastBuilt}: {summary.forecastBuiltAt.slice(0,19).replace('T',' ')} JST</span>
           {product?.model?.version === 'v14-r2-d0-20261122' && <span>{t.d0Refit}</span>}
+          {product?.model?.version === 'v14-r2-d0-heat-20261122' && <span>{t.d0Winter}</span>}
           <span>{t.publicationUnknown}</span>
         </p>}
       </div>

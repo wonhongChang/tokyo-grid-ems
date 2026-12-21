@@ -13,6 +13,7 @@ try {
         if ($env:COMPOSE_FILE) { throw 'Existing Compose override; refusing to replace it.' }
         $env:D1_RELEASE_ROOT = $release.Replace('\','/')
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-refit.disabled')) { $env:TGEMS_D0_REFIT = '0' }
+        if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-winter.disabled')) { $env:TGEMS_D0_WINTER = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.hourly-level.disabled')) { $env:TGEMS_H1_LEVEL = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.hourly-next.disabled')) { $env:TGEMS_H1_ISSUE = '0' }
         $files = (Join-Path $operations 'docker-compose.yml'),(Join-Path $release 'scripts/d1-local.compose.yml')
@@ -26,7 +27,7 @@ try {
         if (-not $env:D1_RELEASE_ROOT) { throw 'Release unavailable.' }
         & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "from datetime import date; import os,yaml,jpholiday; from python.forecast import d1_component as d, hourly_next as h; from python.etl import run_batch as b; from python.eval.luna_brief import dashboard; from scripts.hourly_delivery import finalized_comparison, LEVEL; from python.forecast.hourly_level import load_level, IDENTITY; assert LEVEL==h.LEVEL_ID==IDENTITY; print('H1 level:',load_level()['model'],os.getenv('TGEMS_H1_LEVEL')); c=d.with_trial(yaml.safe_load(open('config.yaml'))); print('ETL selector:',hasattr(b,'_select_tomorrow_point'),'Enabled targets:',[t for t in d.APPROVED_TARGETS if d.requested(c,date.fromisoformat(t))]); assert hasattr(b,'_select_tomorrow_point'); assert h.load_model().num_feature()==12; print('SD-H1-P50 verified:',h.IDENTITY,'switch:',h.switch(os.environ),'report:',dashboard.VERSION)"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "import os,yaml; from python.forecast import d0_refit as d; d.load(yaml.safe_load(open('config.yaml'))); print('D0 verified:',d.EDITION,os.getenv('TGEMS_D0_REFIT'))"
+        & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "import os,yaml; from python.forecast import d0_refit as d; cfg=yaml.safe_load(open('config.yaml')); d.load(cfg); d.winter.load(cfg); print('D0 verified:',d.EDITION,os.getenv('TGEMS_D0_REFIT'),d.winter.EDITION,os.getenv('TGEMS_D0_WINTER'))"
         exit $LASTEXITCODE
     }
     if ($env:D1_RELEASE_ROOT -and $env:COMPOSE_FILE -and (Test-Path 'data/raw/.d1-point/trial.json')) {

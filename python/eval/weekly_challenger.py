@@ -106,7 +106,7 @@ def _points(model, day, cache):
     return {stamp.hour: x for stamp, x in indexed.items()}
 
 
-def _replay(repo, origins, day, horizon, actual, models, *, refit=None):
+def _replay(repo, origins, day, horizon, actual, models, *, refit=None, winter=None):
     # D0 and D-1 each have one fixed issue window. No opportunistic best-of-day pairing.
     lead, start, stop, first = {"D0": (0, 6, 9, 9), "D-1": (1, 15, 18, 0)}[horizon]
     origin = _last(origins, day - timedelta(days=lead), start, stop)
@@ -119,11 +119,14 @@ def _replay(repo, origins, day, horizon, actual, models, *, refit=None):
     if refit is not None and day >= d0_refit.FIRST_DAY and horizon == "D0":
         issued = _read(repo, sha, f"forecast/{day}.json")
         incumbent_sha = issued.get("model", {}).get("artifactSha256")
-        if incumbent_sha == d0_refit.ARTIFACT:
+        if incumbent_sha in (d0_refit.ARTIFACT, d0_refit.winter.ARTIFACT):
             d0_refit.reference_rows(issued)
             if pd.Timestamp(issued["d0Refit"]["issuedAt"]) > at:
                 return [], "late_refit"
-            models = (refit, models[1])
+            deployed = winter if incumbent_sha == d0_refit.winter.ARTIFACT else refit
+            if deployed is None:
+                return [], "missing_incumbent"
+            models = (deployed, models[1])
         elif incumbent_sha != ARTIFACT or "d0Refit" in issued:
             return [], "unknown_model"
     cache = _origin_inference_cache(_cache_at(repo, sha), day, at)
@@ -178,21 +181,24 @@ def run(repo: Path, ref: str, out: Path) -> dict:
         evaluated=held, labelSha=latest[1], automaticPromotion=False, horizons={},
     )
     refit = d0_refit.load(config) if monday > d0_refit.FIRST_DAY else None
+    winter = d0_refit.winter.load(config) if monday > d0_refit.winter.FIRST_DAY else None
     for horizon in ("D0", "D-1"):
         rows, missing = [], {}
         for i in range(1, 28):
             day = anchor + timedelta(days=i)
             paired, reason = _replay(repo, origins, day, horizon, _actuals(labels, day),
-                                     (champion, candidate), refit=refit)
+                                     (champion, candidate), refit=refit, winter=winter)
             if reason:
                 missing[str(day)] = reason
             rows.extend(paired)
         _write(out / f"{horizon}.json", rows)
-        result = screen(rows, horizon=horizon, route="refresh", expected_days=27,
+        changed_inputs = any(r["incumbentSha"] == d0_refit.winter.ARTIFACT for r in rows)
+        result = screen(rows, horizon=horizon, route="general" if changed_inputs else "refresh", expected_days=27,
                         same_contract=held["contract"] == config_fingerprint(champion.config))
         by_artifact = {}
         for key in sorted({r["incumbentSha"] for r in rows}):
-            cutoff = d0_refit.CUTOFF if key == d0_refit.ARTIFACT else meta["trainingCutoff"]
+            cutoff = {d0_refit.ARTIFACT: d0_refit.CUTOFF,
+                      d0_refit.winter.ARTIFACT: d0_refit.winter.CUTOFF}.get(key, meta["trainingCutoff"])
             days_old = (monday - date.fromisoformat(cutoff)).days
             by_artifact[key] = dict(hours=sum(r["incumbentSha"] == key for r in rows),
                                     cutoff=cutoff, ageDays=days_old, ageAlert=days_old > 56)

@@ -8,7 +8,15 @@ Operational reference: [Model operations specification](model-operations-spec.md
 
 ---
 
-The same-day curve (D0) uses LightGBM retrained through November 22, 2026. The day-ahead curve (D-1) keeps the original model. [D0 · v14-r2-d0-20261122](model-operations-spec.md)
+## Same-day winter trial
+
+The regular same-day model (B) and the winter variant (T) use the same LightGBM settings and training cutoff of November 22, 2026. T changes the inputs, not the model family. The day-ahead model (D-1) and the inputs to H1 are unchanged.
+
+- T replaces ten humidity, discomfort-index and apparent-temperature features with ten temperature-based features. It does not reconstruct historical humidity. The shared intraday correction can still use humidity from that run.
+- Heating demand is not metered separately. The model uses the temperature gap `max(18 − T°C, 0)` as a proxy. It compares the gap with 1, 2, 6, 24 and 168 hours earlier and with the preceding seven-day mean. Four further features describe cooling below 13°C, persistence (capped at 48 hours), recovery from the 48-hour minimum and the change since yesterday. The 13°C threshold was estimated on the training data; it is not an assumed switch for household heating.
+- Each run needs the preceding 168 hours and all 24 target-day temperatures, using forecasts available at issuance for future hours. The model predicts the full curve. It does not insert H1, the W correction or the five-minute S model.
+
+[Trial results, model identities and rollback](model-operations-spec.md)
 
 ## Next-hour forecast (H1): SD-Pulse-L/1 and SD-H1-P50
 

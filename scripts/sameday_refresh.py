@@ -152,7 +152,7 @@ def compute(
         d0_refit.reference_rows(inc)
         if prestart_only:
             raise ValueError("public trial not approved for refit")
-        expected = d0_refit.ARTIFACT
+        expected = inc["model"]["artifactSha256"]  # pinned by reference_rows
     if (
         status["today"]["date"] != ds
         or inc.get("date") != ds

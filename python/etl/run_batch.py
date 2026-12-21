@@ -511,6 +511,7 @@ def build_forecast_json(
     preserve_observed_bands: bool = False,
     d1_policy: dict | None = None,
     d0_refit: bool = False,
+    winter: bool = False,
 ) -> dict:
     if not fc_list:
         return {
@@ -535,7 +536,7 @@ def build_forecast_json(
         from python.forecast import d0_refit as refit
         if model_metadata.get("artifactSha256") != refit.REFERENCE or not model_name.startswith("lgbm_"):
             raise ValueError("invalid D0 reference")
-        model_metadata["artifactSha256"] = refit.ARTIFACT
+        model_metadata["artifactSha256"] = refit.winter.ARTIFACT if winter else refit.ARTIFACT
     lead_policy = config.get("served_interval_calibration", {})
     if (
         out_dir is not None
@@ -600,7 +601,7 @@ def build_forecast_json(
     return payload
 
 
-def _load_existing_forecast(out_dir: Path, d: date, *, reference=False) -> tuple[list[HourlyForecast], str | None]:
+def _load_existing_forecast(out_dir: Path, d: date, *, reference=False, baseline=False) -> tuple[list[HourlyForecast], str | None]:
     """Load an already-published forecast for d, if it exists.
 
     Daily ETL runs after the operating day has finished.  If a forecast JSON was
@@ -617,6 +618,9 @@ def _load_existing_forecast(out_dir: Path, d: date, *, reference=False) -> tuple
         if reference:
             from python.forecast.d0_refit import legacy_rows
             series = legacy_rows(data)
+        elif baseline:
+            from python.forecast.d0_refit import baseline_rows
+            series = baseline_rows(data)
         result = [
             HourlyForecast(
                 ts=pt["ts"],
@@ -680,7 +684,7 @@ def _freeze_observed_forecast_hours(
     forecasts: list[HourlyForecast],
     model_name: str,
     preserve_observed_hours: bool = True,
-    *, reference: bool = False,
+    *, reference: bool = False, baseline: bool = False,
 ) -> tuple[list[HourlyForecast], str]:
     """Keep already-published forecasts for hours that now have actuals.
 
@@ -697,7 +701,8 @@ def _freeze_observed_forecast_hours(
     if not observed_hours:
         return forecasts, model_name
 
-    existing_forecasts, existing_model_name = _load_existing_forecast(out_dir, d, reference=reference)
+    existing_forecasts, existing_model_name = _load_existing_forecast(
+        out_dir, d, reference=reference, baseline=baseline)
     if not existing_forecasts:
         return forecasts, model_name
 
@@ -3426,13 +3431,13 @@ def _apply_intraday_residual_correction(
     config: dict,
     cache: pd.DataFrame | None = None,
     stage_forecasts: dict[str, list[HourlyForecast]] | None = None,
-    *, staged: list | None = None, reference: bool = False,
+    *, staged: list | None = None, reference: bool = False, baseline: bool = False,
 ) -> tuple[list[HourlyForecast], str]:
     """Adjust the remaining hours of today's forecast using observed residuals."""
     actual_series = _load_actual_series(out_dir, target_date)
     previous_actual_series = _load_actual_series(out_dir, target_date - timedelta(days=1))
     previous_forecasts, _ = _load_existing_forecast(
-        out_dir, target_date - timedelta(days=1), reference=reference)
+        out_dir, target_date - timedelta(days=1), reference=reference, baseline=baseline)
     inference_features = None
     if cache is not None and not cache.empty:
         try:
@@ -3565,27 +3570,37 @@ def _apply_intraday_residual_correction(
 
 
 def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, preserve):
-    """Prepare both arms in memory. Commit diagnostics only for the published arm."""
+    """Stage A (H1), B (refit) and optional winter forecasts; publish just one."""
     from python.forecast import d0_refit as refit
 
     active = (os.environ.get("TGEMS_D0_REFIT") == "1" and preserve
               and today >= refit.FIRST_DAY and "raw_lgbm" in control.stages)
 
-    def correct(build, reference):
+    def correct(build, reference=False, *, refit_control=False):
         diagnostics = []
         points, name = _apply_intraday_residual_correction(
             out_dir, today, build.forecasts, build.model_name, config, cache,
-            stage_forecasts=build.stages, staged=diagnostics, reference=reference,
+            stage_forecasts=build.stages, staged=diagnostics, reference=reference, baseline=refit_control,
         )
         return points, name, diagnostics
 
-    def render(arm, stamp, *, challenger=False, comparison=False):
+    def render(arm, stamp, *, challenger=False, comparison=False, refit_control=False, winter=False):
         points, name = _freeze_observed_forecast_hours(
-            out_dir, today, arm[0], arm[1], preserve, reference=comparison)
+            out_dir, today, arm[0], arm[1], preserve, reference=comparison, baseline=refit_control)
         payload = build_forecast_json(today, points, config, name, out_dir=out_dir,
                                       generated_at=stamp, preserve_observed_bands=preserve,
-                                      d0_refit=challenger)
+                                      d0_refit=challenger, winter=winter)
         return points, name, payload
+
+    def pipeline(model):
+        build = _build_forecast_pipeline(
+            model, cache, today, n_weeks, min_samples, config,
+            _make_adjuster(config), _make_guard(config), _make_midday_guard(config),
+            _make_localized_shape_spike_guard(config), _make_same_regime_calibrator(config, out_dir),
+        )
+        if "raw_lgbm" not in build.stages:
+            raise ValueError("refit_inference")
+        return build
 
     baseline = correct(control, True)
     chosen, diagnostics = control, baseline[2]
@@ -3595,23 +3610,40 @@ def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, p
         try:
             if not diagnostics:
                 raise ValueError("missing_reference_diagnostics")
-            model = refit.load(config, out_dir)
-            candidate = _build_forecast_pipeline(
-                model, cache, today, n_weeks, min_samples, config,
-                _make_adjuster(config), _make_guard(config), _make_midday_guard(config),
-                _make_localized_shape_spike_guard(config), _make_same_regime_calibrator(config, out_dir),
-            )
-            if "raw_lgbm" not in candidate.stages:
-                raise ValueError("refit_inference")
-            replacement = correct(candidate, False)
+            candidate = pipeline(refit.load(config, out_dir))
+            replacement = correct(candidate, refit_control=True)
             if not replacement[2]:
                 raise ValueError("missing_refit_diagnostics")
-            stamp = ts_now()
-            reference = render(baseline, stamp, comparison=True)[2]
-            result = render(replacement, stamp, challenger=True)
-            refit.attach(result[2], reference, stamp, _load_observed_actual_hours(out_dir, today))
-            chosen, diagnostics, selected = candidate, replacement[2], result
-            print(f"[D0] selected={refit.EDITION} sha={refit.ARTIFACT} reference={refit.REFERENCE}")
+            frozen = _load_observed_actual_hours(out_dir, today)
+            winter_failure = None
+            if refit.winter.enabled(today):
+                try:
+                    heat = pipeline(refit.winter.load(config))
+                    adjusted = correct(heat)
+                    if not adjusted[2]:
+                        raise ValueError("winter_diagnostics")
+                    stamp = ts_now()
+                    reference = render(baseline, stamp, comparison=True)[2]
+                    paired = render(replacement, stamp, challenger=True, refit_control=True)[2]
+                    result = render(adjusted, stamp, challenger=True, winter=True)
+                    refit.attach(result[2], reference, stamp, frozen, baseline=paired)
+                    chosen, diagnostics, selected = heat, adjusted[2], result
+                except Exception as exc:
+                    winter_failure = type(exc).__name__
+                    print(f"[WARN] Winter forecast unavailable: {winter_failure}; retaining refit", file=sys.stderr)
+            if selected is None:
+                stamp = ts_now()
+                reference = render(baseline, stamp, comparison=True)[2]
+                result = render(replacement, stamp, challenger=True)
+                refit.attach(result[2], reference, stamp, frozen)
+                if frozen:
+                    old = _read_json_payload(out_dir / "forecast" / f"{today}.json") or {}
+                    refit.keep_baseline(old, result[2])
+                if winter_failure:
+                    result[2]["d0Fallback"] = {"version": refit.winter.EDITION, "reason": winter_failure}
+                chosen, diagnostics, selected = candidate, replacement[2], result
+            identity = selected[2]["model"]
+            print(f"[D0] selected={identity['version']} sha={identity['artifactSha256']} reference={refit.REFERENCE}")
         except Exception as exc:
             reason = str(exc) if isinstance(exc, ValueError) and str(exc).isidentifier() else type(exc).__name__
             print(f"[WARN] D0 refit unavailable: {reason}; retaining v14", file=sys.stderr)

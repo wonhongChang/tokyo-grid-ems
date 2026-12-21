@@ -60,7 +60,7 @@ def replay(model: dp.Model, published: datetime, snapshot: dict, native: dict,
     if "d0Refit" in native or "d0Refit" in snapshot:
         from ..forecast import d0_refit
         d0_refit.verified_pair(native, snapshot)
-        expected = d0_refit.ARTIFACT
+        expected = native["model"]["artifactSha256"]  # pinned by verified_pair
         if calibration.get("modelArtifactSha256") != expected:
             raise ValueError("D0 calibration mismatch")
     if (snapshot["series"] != native["series"]

@@ -68,7 +68,7 @@ def propose(native, actual, snap, cal, model):
             reference = d0_refit.verified_pair(native, snap)
         except (TypeError, KeyError, ValueError, OverflowError):
             return None
-        expected = d0_refit.ARTIFACT
+        expected = native["model"]["artifactSha256"]  # pinned by verified_pair
         if cal.get("modelArtifactSha256") != expected:
             return None
     if not (native["date"] == actual["date"] == snap["targetDate"] == cal["date"] == str(day)

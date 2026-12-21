@@ -99,7 +99,8 @@ def build_lead_conformal_profile(
                 continue
             source = (snapshot.get("model") or {}).get("artifactSha256")
             rows = snapshot["series"]
-            if source == refit.ARTIFACT and artifact_hash in (refit.ARTIFACT, refit.REFERENCE):
+            refits = (refit.ARTIFACT, refit.winter.ARTIFACT)
+            if source in refits and artifact_hash in (*refits, refit.REFERENCE):
                 try:
                     control = refit.reference_rows(snapshot)
                 except (KeyError, TypeError, ValueError, OverflowError):
@@ -107,10 +108,12 @@ def build_lead_conformal_profile(
                     continue
                 if artifact_hash == refit.REFERENCE:
                     rows = control
+                elif source == refit.winter.ARTIFACT and artifact_hash == refit.ARTIFACT:
+                    rows = snapshot["d0Refit"]["baselineSeries"]
             elif source != artifact_hash:
                 # Warm start from actual prior v14 issues (including D-1).
                 # Once available, B contributes its own D0 errors, never both.
-                if not (artifact_hash == refit.ARTIFACT and source == refit.REFERENCE
+                if not (artifact_hash in refits and source == refit.REFERENCE
                         and policy == refit.POLICY):
                     excluded["artifact"] += 1
                     continue

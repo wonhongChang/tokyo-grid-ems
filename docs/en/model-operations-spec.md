@@ -10,11 +10,15 @@ Architecture boundaries: [Production model design](lgbm-design.md) · [Read-only
 
 ## Same-day forecast and paired control
 
-The same-day curve (D0) uses LightGBM retrained through November 22, 2026. The day-ahead curve (D-1) keeps the original model. Each regular run checks the artifact, configuration and all 24 points and intervals. A failed check falls back to the original model computed in that run. Already observed hours keep their published points and bands. Interval calibration starts from pre-switch history, then uses the new issues for D0 and the parallel original estimates for D-1.
+The standard same-day model (B) and its [winter variant (T)](lgbm-design.md) were trained through November 22, 2026. The original model (A) remains the day-ahead model and the reference input to H1. Only regular D0 runs from December 21, 2026 through February 28, 2027 (JST, inclusive) can select T. Both `TGEMS_D0_REFIT=1` and `TGEMS_D0_WINTER=1` are required in GitHub Actions and the Windows release overlay.
 
-Development replay, Nov 24 to Dec 20, 2026: 27 days, 457 issues and 6,090 pre-start forecasts, MAE 1,096.3 to 1,017.8 MW. This is not live performance. The report pairs finalized observations with the last retained refit generated before each target and its simultaneous control, not a verified publication time.
+Each run checks the model files, configuration, inputs and 24 hourly points and intervals. If T fails validation, use B from the same run. If B fails, retain A. Never replace already observed hours or their intervals. T issues preserve B as `d0Refit.baselineSeries` and A as `d0Refit.referenceSeries`, separating the comparison from the H1 input. Interval calibration starts with prior issues and then uses each model's own errors.
 
-Enable with GitHub variable `TGEMS_D0_REFIT=1` and the Windows release overlay. To roll back, set the variable to 0 and create `data/raw/.d0-refit.disabled` in the Windows operations root. Check the model version and H1 ledger after the next regular issue. Never rewrite earlier issues.
+**Development replay, not observed service performance.** November 24 to December 20, 2026: 27 days, 457 issues and 6,090 pre-start predictions. Mean absolute error (MAE) was 1,096.35 MW for A, 1,017.76 MW for B and 960.82 MW for T. The 5.59% reduction versus B fell to 2.72% without December 20. T improved on 13 of 27 days; the day-level 95% confidence interval for its MAE ratio to B (0.8874–1.0067) includes 1. Future gains are uncertain.
+
+**Review.** Where winter issues exist, the report compares T with B from the same run, using the last retained T forecast generated before each hour and finalized observations. It does not pool those pairs with B versus A, or certify when the page went live. Review after at least 7 finalized days and 100 paired target hours, not 100 repeated issues. Inspect non-business days, 08:00 and harmful revisions separately. This is not automatic renewal.
+
+**Rollback.** To return to B, set GitHub variable `TGEMS_D0_WINTER=0` and create `data/raw/.d0-winter.disabled` in the Windows operations root. Leave the refit enabled. To return to A, set `TGEMS_D0_REFIT=0` and create `data/raw/.d0-refit.disabled`. Verify the model SHA, preserved hours and H1 ledger on the next regular issue. Do not rewrite past releases.
 
 ## Next-hour forecast (H1): SD-Pulse-L/1 and SD-H1-P50
 
@@ -51,7 +55,8 @@ Operational rules:
 | Production contract | `v14-r2-source-robust-day-ahead` |
 | Interval contract | `q025_q50_q975_p95_v14_source_robust_day_ahead` |
 | D-1 / H1 reference | SHA-256 `c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3` |
-| D0 · `v14-r2-d0-20261122` | SHA-256 `b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27` |
+| D0 (B) · `v14-r2-d0-20261122` | SHA-256 `b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27` |
+| D0 (T) · `v14-r2-d0-heat-20261122` | SHA-256 `0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b` |
 | Rollback artifact | v11 SHA-256 `28b75352b8b13713aba04880111dd11b3450864a3580f355081072af4266a640` |
 | Minimum training rows | `90 * 24 = 2160` hourly rows |
 | Fallback | `baseline_dow_hour_mean` |

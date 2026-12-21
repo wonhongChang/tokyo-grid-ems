@@ -121,3 +121,73 @@ def test_separate_interval_histories_and_retained_report(tmp_path):
     assert q(h.NATIVE) == 1100 and q(d.ARTIFACT) == 200
     write(f"forecast_snapshots/{DAY}/b.json", dict(**a,generatedAt=AT,targetDate=DAY))
     assert q(d.ARTIFACT) == 1100 and q("unrelated") is None
+
+
+def winter_issue():
+    a, b, snap, actual = issue()
+    t = deepcopy(b)
+    t["model"]["artifactSha256"] = d.winter.ARTIFACT
+    for row in t["series"][7:]:
+        row["forecastMw"] = 30500
+    b["intervalCalibration"] = {"issuedAt": AT}
+    d.attach(t, a, AT, range(7), baseline=b)
+    return a, b, t, dict(snap, **deepcopy(t)), actual
+
+
+def test_winter_controls_are_independent_of_public_history():
+    a, b, t, snap, _ = winter_issue()
+    assert d.verified_pair(t, snap) == a["series"]
+    assert d.baseline_rows(t) == b["series"]
+    restored = deepcopy(b)
+    for hour in (8, 9):
+        restored["series"][:hour] = t["series"][:hour]
+        d.attach(restored, a, AT, range(hour))
+        d.keep_baseline(t, restored)
+        assert restored["series"][7]["forecastMw"] == 30500
+        assert d.baseline_rows(restored) == b["series"]
+        assert d.legacy_rows(restored) == a["series"]
+        t = deepcopy(restored)
+    t["d0Refit"]["baselineCarry"][7]["forecastMw"] += 1
+    with pytest.raises(ValueError):
+        d.baseline_rows(t)
+    snap["d0Refit"]["baselineSeries"][8]["forecastMw"] += 1
+    with pytest.raises(ValueError):
+        d.reference_rows(snap)
+
+
+def test_winter_report_and_intervals_do_not_mix_three_models(tmp_path):
+    a, b, t, snap, actual = winter_issue()
+    def put(path, doc):
+        f = tmp_path / path
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(doc), encoding="utf-8")
+    put(".etl_state.json", dict(okDates=[DAY]))
+    put(f"actual/{DAY}.json", actual)
+    put(f"forecast_snapshots/{DAY}/t.json", snap)
+    def quantile(sha):
+        profile = build_lead_conformal_profile(tmp_path, date(2026,12,23), CFG,
+                                                "2026-12-23T07:32:00+09:00", sha)
+        return profile["servedTarget"]["detailsByHour"]["8"]["groups"]["all_regime"]["quantileMw"]
+    assert [quantile(sha) for sha in (h.NATIVE, d.ARTIFACT, d.winter.ARTIFACT)] == [1100,200,500]
+    put(f"forecast_snapshots/{DAY}/b.json", issue()[2])
+    res = d.retained_comparison(tmp_path, DAY, actual)
+    assert res["version"] == d.winter.EDITION and res["sampleTargets"] == 16
+    assert (res["refitMaeMw"], res["referenceMaeMw"]) == (500, 200)
+
+
+def test_winter_h1_inputs_stay_pinned():
+    a, b, t, snap, actual = winter_issue()
+    actual["series"] = actual["series"][:7]
+    cal = dict(date=DAY, generatedAt=AT, modelArtifactSha256=d.winter.ARTIFACT,
+               hourlyDiagnostics=[dict(ts=r["ts"], actualMw=30000 if i<7 else None,
+                                       actualSource="observed", postCalibrationForecastMw=r["forecastMw"],
+                                       preCalibrationForecastMw=30200, forecastMwByStage={"raw_lgbm":30100})
+                                  for i,r in enumerate(t["series"])])
+    model = h.load_model()
+    tx = h.propose(t, actual, snap, cal, model)
+    cal["modelArtifactSha256"] = d.ARTIFACT
+    assert h.propose(t, actual, snap, cal, model) is None
+    cal["hourlyDiagnostics"][8]["postCalibrationForecastMw"] = 30200
+    bx = h.propose(b, actual, issue()[2], cal, model)
+    assert tx["forecastMw"] == bx["forecastMw"] and tx["bands"] == bx["bands"]
+    assert tx["championMw"] == 30500 and tx["h1ReferenceMw"] == 31100

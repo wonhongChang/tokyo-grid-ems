@@ -997,6 +997,12 @@ class LGBMForecaster:
         if not self.is_compatible():
             raise RuntimeError("Call fit() before predict(), or retrain an older LightGBM model.")
         X = build_inference_features(cache, target_date, getattr(self, "config", {}))
+        return self._predict_from_features(target_date, cache, X)
+
+    def _predict_from_features(
+        self, target_date: date, cache: pd.DataFrame, X: pd.DataFrame,
+    ) -> list[HourlyForecast]:
+        """Shared inference after the artifact-specific feature contract is resolved."""
         q025 = self.model_q025.predict(X)
         q50_base = self.model_q50.predict(X)
         q975 = self.model_q975.predict(X)
