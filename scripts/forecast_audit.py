@@ -26,12 +26,11 @@ PHASES = {
 DAY = timedelta(days=1)
 
 
-def evidence(root):
+def evidence(root, prefix=audit.ROOT.as_posix()):
     """Match immutable new ledger paths to snapshot Git blob IDs, including pruned snapshots."""
     def git(*args):
         return subprocess.check_output(["git", "-C", str(root), *args], text=True).strip()
 
-    prefix = audit.ROOT.as_posix()
     if Path(git("rev-parse", "--show-toplevel")).resolve() != root.resolve():
         raise ValueError("supply the data checkout root")
     if git("status", "--porcelain", "--", prefix, "actual", ".etl_state.json"):
