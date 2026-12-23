@@ -12,7 +12,7 @@ On **Today**, the blue line is the production model’s forecast (the **Champion
 
 ![Today’s demand, model forecast and prediction interval, with the next-hour forecast history expanded](docs/assets/forecast-dashboard.png)
 
-*December 12, 2026 (JST). The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
+*December 12, 2026 (JST), when SD-H1-P50 was the next-hour model. The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
 
 The **same-day forecast** (D0) conditionally uses [J10+W](docs/en/model-operations-spec.md) from December 22, 2026 through February 28, 2027 (JST). J10 is a winter LightGBM model trained on ten years of data. Its predecessor T+W runs alongside it and remains the public forecast from December 28 through January 8. The day-ahead model (D-1) is unchanged.
 
@@ -24,11 +24,15 @@ The **Next-hour forecast** (H1) is separate from the daily curve. On eligible re
 
 ## Reviewing a day
 
-On December 11, TEPCO had the lower average error for the day. **Between 16:00 and 19:00 JST, the two forecasts were nearly tied**: the mean absolute error was 157.1 MW for the Champion and 160.0 MW for TEPCO. The Ops Report shows how accuracy varied throughout the day.
+**How could the forecast get the drop in demand almost right and still be 1,880 MW too high at noon?**
 
-![December 11 Ops Report showing both forecasts, observed demand and signed hourly errors](docs/assets/operations-report.png)
+From 11:00 to noon on December 22, demand fell by 3,100 MW. The Champion’s published curve fell by 3,077.3 MW, a difference of just 22.7 MW. **The forecast was already 1,857.3 MW too high at 11:00.** That gap accounts for almost the entire miss at noon.
 
-*December 11, 2026, all 24 hours finalized. Mean absolute error (MAE) is the average size of the miss, regardless of direction. Lower is better: 345.7 MW for the Champion and 244.6 MW for TEPCO. This retrospective comparison uses final published values for the same target hours, not necessarily forecasts issued at the same time.*
+![December 22 Ops Report showing the noon overestimate, actual and forecast demand, and observed temperatures](docs/assets/operations-report.png)
+
+*December 22, 2026, all 24 hours finalized. Mean absolute error (MAE) measures the average size of the miss, regardless of direction. It was 692.2 MW for the Champion and 483.3 MW for TEPCO. This compares final published values for the same target hours, not necessarily forecasts issued at the same time.*
+
+The [Ops Report](docs/en/ops-report-tab.md) puts the day’s MAE alongside the previous day’s score and the average daily MAE over the preceding 7 and 30 days. Where records allow, it also shows whether updates reduced the error for the hour with the largest miss. It distinguishes temperature inputs from later observations of temperature and sunshine. A weather change coinciding with a miss does not establish its cause.
 
 | Tab | What to look for |
 |---|---|
@@ -36,7 +40,7 @@ On December 11, TEPCO had the lower average error for the day. **Between 16:00 a
 | Today | Provisional demand, prediction interval, peaks, next-hour forecast and issue history |
 | Tomorrow | Day-ahead hourly forecast and expected peak |
 | Validation | Daily accuracy trends, forecasts captured together at matched lead times, and historical backtests |
-| Ops Report | Demand changes, the largest misses, comparisons with the previous day and evidence for follow-up |
+| Ops Report | Where the forecast diverged from demand, recurring bias, weather conditions and what to check next |
 | [Calendar](docs/operations/calendar-web.md) | Japanese public holidays, the model’s business-day flag and operator scenarios for comparison only (guide in Korean) |
 
 The status bar separates the **public data update time** from the **last day with finalized observations**. Today’s provisional readings can change.
@@ -54,7 +58,7 @@ The status bar separates the **public data update time** from the **last day wit
 | Intraday updates and delivery | GitHub Actions refreshes the intraday CSV and forecasts for today and tomorrow. GitHub Pages serves JSON from the `data` branch and the React/Vite dashboard without an inference API server. |
 | Additional update trial | Checks are scheduled for 02:20, 04:20, 14:20, 16:20, 18:20, 20:20 and 22:20 JST. The preview automatically matches the model behind the latest published same-day forecast and runs it only if demand readings or weather inputs change. It does not update the public chart. |
 | Deployment recovery | If Pages fails after a successful data push, automatic recovery checks the latest eligible revision and redeploys without recomputing forecasts. |
-| Daily reports | Python calculates the metrics and writes all three languages. GPT-6 Luna can select evidence for Python to verify. |
+| Daily reports | Python computes the metrics and verdict and writes the reports in three languages. The dashboard explains the main misses using archived hourly values. |
 | Independent evaluation | The Review Bundle organizes issue-time evidence. Replay reconstructs past runs, while isolated shadow evaluation tests alternatives without changing published forecasts. |
 | Observability | A separate read-only process checks data and Pages freshness and finalized forecast quality. OpenTelemetry feeds local Grafana dashboards independently of forecast execution. |
 
@@ -119,7 +123,7 @@ npm run dev
 
 The restore command replaces `web/public/` with the contents of `origin/data`. Preserve any unpublished local files first. This preview does not run ETL or call OpenAI.
 
-**Local preview vs. Pages:** The Pages build adds H1 issue information (`hourlyNext`) and, when verifiable, forecast generation times (`forecastBuiltAt`) to `status.json`. A data-only restore may not show the next-hour card or these timestamps.
+**Local preview vs. Pages:** The Pages build adds H1 issue information (`hourlyNext`) and verifiable forecast generation times (`forecastBuiltAt`) to `status.json`. It also prepares weather and historical comparisons for the Ops Report. Restoring the `data` branch alone may leave these details unavailable.
 
 ### Run and publish operational ETL
 
@@ -157,7 +161,9 @@ Common artifacts under `web/public/`, restored from `data` or generated by the r
 | `metrics/forecast_accuracy.json` | Retrospective comparison of final published values for the model and TEPCO |
 | `metrics/forecast_vintage_accuracy.json` | Model and TEPCO forecasts captured together at the same lead time |
 | `reports/daily/*.json` | Daily summaries for the Validation tab |
-| `reports/ai/daily/{ko,en,ja}/*.json` | Dated Python reports with optional, verified evidence selections |
+| `reports/ai/daily/{ko,en,ja}/*.json` | Archived daily reports. In v8 these contain the Python-generated text and any verified evidence selection |
+| `reports/weather/YYYY-MM-DD.json` | Pages only. Temperature inputs matched to public forecasts, observed Tokyo temperatures and sunshine duration |
+| `reports/trend.json` | Pages only. Daily MAEs and, when verified, the first and last pre-hour calculations for the target with the largest miss |
 | `forecast_snapshots/`, `reports/internal/` | Retained forecast vintages, calibration stages, and diagnostics for review; not directly linked in the UI |
 
 Backtest, replay, and promotion artifacts are documented in the [model operations specification](docs/en/model-operations-spec.md). In particular, `model_contract_comparison.json` is written by explicit promotion tools, not regenerated by every ETL. Files named `internal` are not an access-control boundary and may be included in static deployment.
@@ -166,8 +172,8 @@ Backtest, replay, and promotion artifacts are documented in the [model operation
 
 ### How the Ops Report is generated
 
-- In v8, Python computes the metrics, determines the verdict and writes the English, Japanese and Korean reports. `--status-only` refreshes daily summaries for the Validation tab but does not generate v8 reports.
-- When enabled, GPT-6 Luna (`none` / `4000`) receives at most one evidence-selection request per target date. All three languages share the verified result. The required report remains available even if the request fails or nothing is selected.
+- With 24 paired hours, v8 distinguishes a gap in demand level from a mismatch in the hourly change. `--status-only` refreshes daily summaries for the Validation tab but does not generate v8 reports.
+- GPT-6 Luna (`none` / `4000`) is optional. It reviews the daily curve, recurring biases and counterexamples, then selects one point for follow-up or abstains. Python checks the selection against the archive. All three languages share the verified result from at most one request per target date. The core analysis remains available if the request or verification fails.
 - The older v5 workflow generated an English narrative and translated it. Neither version changes the demand forecast.
 - To opt in during ETL, configure `TOKYO_GRID_EMS_OPENAI_API_KEY` and `OPENAI_DAILY_REPORT_AUTO_ENABLE=true` before launching it. The dedicated report CLI instead accepts `--use-openai`. Do not commit `.env` or keys, and do not use the generic `OPENAI_API_KEY` runtime variable for project reports.
 
@@ -209,6 +215,7 @@ Backtest, replay, and promotion artifacts are documented in the [model operation
 | 2026-12-21 | Added five-minute TEPCO readings to the next-hour forecast, with the original H1 model as a fallback. |
 | 2026-12-21 | Deployed a winter model for same-day forecasts and kept the retrained standard model for comparison and rollback. |
 | 2026-12-22 | Introduced a conditional J10+W rollout with T+W as the year-end fallback and added a read-only calendar. |
+| 2026-12-23 | The Ops Report now distinguishes level errors from missed changes in demand and shows weather observations, 7- and 30-day comparisons and the effect of forecast updates. |
 
 [Model improvement archive](docs/en/model-improvements/README.md) · [Model review archive](docs/en/model-reviews/README.md)
 
