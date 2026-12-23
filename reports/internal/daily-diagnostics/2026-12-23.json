@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2026-12-24T06:26:26+09:00",
+  "generatedAt": "2026-12-24T07:50:09+09:00",
   "date": "2026-12-23",
   "availability": "ok",
   "visibility": {
@@ -17,7 +17,7 @@
   "operationReport": {
     "schemaVersion": "1.0.0",
     "timezone": "Asia/Tokyo",
-    "generatedAt": "2026-12-24T06:26:26+09:00",
+    "generatedAt": "2026-12-24T07:50:09+09:00",
     "date": "2026-12-23",
     "availability": "ok",
     "model": {
@@ -25,43 +25,43 @@
       "family": "lgbm_quantile_q50"
     },
     "summary": {
-      "comparableHours": 23,
-      "modelMaeMw": 706.1,
-      "tepcoMaeMw": 370.9,
-      "modelWapePct": 1.84,
-      "tepcoWapePct": 0.97,
-      "modelRmseMw": 954.7,
-      "tepcoRmseMw": 603.8,
+      "comparableHours": 24,
+      "modelMaeMw": 713.7,
+      "tepcoMaeMw": 534.2,
+      "modelWapePct": 1.86,
+      "tepcoWapePct": 1.39,
+      "modelRmseMw": 957.9,
+      "tepcoRmseMw": 722.1,
       "modelMaxErrorMw": 2421.5,
       "tepcoMaxErrorMw": 1810.0,
       "modelMaxErrorHour": 13,
       "tepcoMaxErrorHour": 13,
-      "maeGapMw": 335.2,
-      "wapeGapPct": 0.87,
+      "maeGapMw": 179.5,
+      "wapeGapPct": 0.47,
       "verdict": "tepco_better",
-      "modelWins": 7,
-      "tepcoWins": 15,
-      "ties": 1,
-      "modelAdvantageHours": 7,
-      "tepcoAdvantageHours": 15,
-      "equalHours": 1,
-      "modelAdvantageRate": 0.304
+      "modelWins": 12,
+      "tepcoWins": 12,
+      "ties": 0,
+      "modelAdvantageHours": 12,
+      "tepcoAdvantageHours": 12,
+      "equalHours": 0,
+      "modelAdvantageRate": 0.5
     },
     "peak": {
       "actual": {
         "hour": 9,
-        "actualMw": 44540.0
+        "actualMw": 44970.0
       },
       "model": {
         "hour": 9,
         "forecastMw": 44383.1,
-        "errorAtActualPeakMw": -156.9,
+        "errorAtActualPeakMw": -586.9,
         "timeErrorHours": 0
       },
       "tepco": {
         "hour": 9,
         "forecastMw": 43890.0,
-        "errorAtActualPeakMw": -650.0,
+        "errorAtActualPeakMw": -1080.0,
         "timeErrorHours": 0
       }
     },
@@ -70,66 +70,66 @@
         "code": "overnight",
         "label": "00-05",
         "hours": 6,
-        "modelMaeMw": 297.4,
-        "tepcoMaeMw": 190.0,
-        "modelBiasMw": 217.7,
-        "verdict": "tepco_better"
+        "modelMaeMw": 342.6,
+        "tepcoMaeMw": 618.3,
+        "modelBiasMw": -237.3,
+        "verdict": "model_better"
       },
       {
         "code": "morning_ramp",
         "label": "06-10",
         "hours": 5,
-        "modelMaeMw": 441.0,
-        "tepcoMaeMw": 460.0,
-        "modelBiasMw": 4.4,
-        "verdict": "close"
+        "modelMaeMw": 530.5,
+        "tepcoMaeMw": 726.0,
+        "modelBiasMw": -505.6,
+        "verdict": "model_better"
       },
       {
         "code": "daytime",
         "label": "11-15",
         "hours": 5,
-        "modelMaeMw": 1399.0,
-        "tepcoMaeMw": 856.0,
-        "modelBiasMw": -1363.0,
+        "modelMaeMw": 1419.0,
+        "tepcoMaeMw": 912.0,
+        "modelBiasMw": -1419.0,
         "verdict": "tepco_better"
       },
       {
         "code": "late_afternoon",
         "label": "16-18",
         "hours": 3,
-        "modelMaeMw": 1216.2,
-        "tepcoMaeMw": 166.7,
-        "modelBiasMw": -1216.2,
+        "modelMaeMw": 1236.2,
+        "tepcoMaeMw": 186.7,
+        "modelBiasMw": -1236.2,
         "verdict": "tepco_better"
       },
       {
         "code": "evening",
         "label": "19-23",
-        "hours": 4,
-        "modelMaeMw": 402.0,
-        "tepcoMaeMw": 77.5,
-        "modelBiasMw": -402.0,
+        "hours": 5,
+        "modelMaeMw": 323.5,
+        "tepcoMaeMw": 72.0,
+        "modelBiasMw": -187.7,
         "verdict": "tepco_better"
       }
     ],
     "shape": {
-      "transitionHours": 22,
-      "modelDeltaMaeMw": 542.1,
-      "tepcoDeltaMaeMw": 336.4,
-      "maxActualRiseMw": 4380.0,
-      "maxActualDropMw": -2360.0,
+      "transitionHours": 23,
+      "modelDeltaMaeMw": 516.9,
+      "tepcoDeltaMaeMw": 311.3,
+      "maxActualRiseMw": 4390.0,
+      "maxActualDropMw": -2650.0,
       "maxModelRiseMw": 5301.3,
       "maxModelDropMw": -2690.0,
       "largestDeltaMiss": {
         "fromHour": 12,
         "toHour": 13,
-        "actualDeltaMw": 1250.0,
+        "actualDeltaMw": 1260.0,
         "modelDeltaMw": -21.5,
         "tepcoDeltaMw": -380.0,
-        "modelDeltaErrorMw": -1271.5,
-        "tepcoDeltaErrorMw": -1630.0,
-        "modelAbsDeltaErrorMw": 1271.5,
-        "tepcoAbsDeltaErrorMw": 1630.0
+        "modelDeltaErrorMw": -1281.5,
+        "tepcoDeltaErrorMw": -1640.0,
+        "modelAbsDeltaErrorMw": 1281.5,
+        "tepcoAbsDeltaErrorMw": 1640.0
       },
       "largeShapeBreaks": []
     },
@@ -146,23 +146,23 @@
       },
       {
         "hour": 14,
-        "actualMw": 41360.0,
+        "actualMw": 41350.0,
         "modelForecastMw": 39276.3,
         "tepcoForecastMw": 39770.0,
-        "modelErrorMw": -2083.7,
-        "tepcoErrorMw": -1590.0,
-        "modelAbsErrorMw": 2083.7,
-        "tepcoAbsErrorMw": 1590.0
+        "modelErrorMw": -2073.7,
+        "tepcoErrorMw": -1580.0,
+        "modelAbsErrorMw": 2073.7,
+        "tepcoAbsErrorMw": 1580.0
       },
       {
         "hour": 17,
-        "actualMw": 42970.0,
+        "actualMw": 42980.0,
         "modelForecastMw": 41362.4,
         "tepcoForecastMw": 42740.0,
-        "modelErrorMw": -1607.6,
-        "tepcoErrorMw": -230.0,
-        "modelAbsErrorMw": 1607.6,
-        "tepcoAbsErrorMw": 230.0
+        "modelErrorMw": -1617.6,
+        "tepcoErrorMw": -240.0,
+        "modelAbsErrorMw": 1617.6,
+        "tepcoAbsErrorMw": 240.0
       }
     ],
     "insights": [
@@ -171,8 +171,17 @@
         "severity": "warning",
         "title": "TEPCO was closer overall.",
         "evidence": {
-          "maeGapMw": 335.2,
-          "wapeGapPct": 0.87
+          "maeGapMw": 179.5,
+          "wapeGapPct": 0.47
+        }
+      },
+      {
+        "code": "morning_ramp_underestimated",
+        "severity": "warning",
+        "title": "Morning demand rose faster than the model expected.",
+        "evidence": {
+          "band": "06-10",
+          "modelBiasMw": -505.6
         }
       },
       {
@@ -181,7 +190,7 @@
         "title": "Daytime demand level was underestimated.",
         "evidence": {
           "band": "11-15",
-          "modelBiasMw": -1363.0
+          "modelBiasMw": -1419.0
         }
       },
       {
@@ -190,7 +199,7 @@
         "title": "Late afternoon demand stayed higher than the model expected.",
         "evidence": {
           "band": "16-18",
-          "modelBiasMw": -1216.2
+          "modelBiasMw": -1236.2
         }
       },
       {
@@ -230,7 +239,7 @@
       {
         "code": "evening",
         "label": "19-23",
-        "mean": -2405.0
+        "mean": -2380.2
       }
     ],
     "lag24HourlyDeltaByBand": [
@@ -257,7 +266,7 @@
       {
         "code": "evening",
         "label": "19-23",
-        "mean": -1270.0
+        "mean": -1514.0
       }
     ],
     "recentSameBusinessTypeDeltaByBand": [
@@ -284,7 +293,7 @@
       {
         "code": "evening",
         "label": "19-23",
-        "mean": -1480.3
+        "mean": -1646.5
       }
     ],
     "tempAnomaly7dByBand": [
@@ -311,7 +320,7 @@
       {
         "code": "evening",
         "label": "19-23",
-        "mean": -0.0
+        "mean": -0.2
       }
     ],
     "tempDelta24hByBand": [
@@ -396,19 +405,20 @@
       }
     ],
     "dayLevelRegime": {
-      "hours": 23,
-      "modelBiasMw": -467.1,
-      "modelMaeMw": 706.1,
-      "lag24ToSameBusinessTypeGapMeanMw": -2625.3,
-      "lag24OverheatMeanMw": 2717.5,
-      "lag24OverheatHours": 18,
+      "hours": 24,
+      "modelBiasMw": -653.9,
+      "modelMaeMw": 713.7,
+      "lag24ToSameBusinessTypeGapMeanMw": -2611.0,
+      "lag24OverheatMeanMw": 2699.3,
+      "lag24OverheatHours": 19,
       "tempDelta24hMeanC": 1.1,
       "tempDrop24hMeanC": 0.2,
       "coolingDelta24hMeanC": 0.0,
       "tempAnomaly7dMeanC": -1.0,
       "coolingDegree72hMeanC": 0.0,
       "flags": [
-        "lag24_above_recent_same_business_type"
+        "lag24_above_recent_same_business_type",
+        "model_underpredicted"
       ]
     },
     "weatherDeltaRiskByBand": [
@@ -418,8 +428,8 @@
         "hours": 6,
         "tempDelta24hMean": 2.6,
         "coolingDelta24hMean": 0.0,
-        "modelBiasMw": 217.7,
-        "modelMaeMw": 297.4,
+        "modelBiasMw": -237.3,
+        "modelMaeMw": 342.6,
         "assessment": "neutral"
       },
       {
@@ -428,8 +438,8 @@
         "hours": 5,
         "tempDelta24hMean": 1.8,
         "coolingDelta24hMean": 0.0,
-        "modelBiasMw": 4.4,
-        "modelMaeMw": 441.0,
+        "modelBiasMw": -505.6,
+        "modelMaeMw": 530.5,
         "assessment": "neutral"
       },
       {
@@ -438,8 +448,8 @@
         "hours": 5,
         "tempDelta24hMean": -0.7,
         "coolingDelta24hMean": 0.0,
-        "modelBiasMw": -1363.0,
-        "modelMaeMw": 1399.0,
+        "modelBiasMw": -1419.0,
+        "modelMaeMw": 1419.0,
         "assessment": "neutral"
       },
       {
@@ -448,27 +458,27 @@
         "hours": 3,
         "tempDelta24hMean": -0.3,
         "coolingDelta24hMean": 0.0,
-        "modelBiasMw": -1216.2,
-        "modelMaeMw": 1216.2,
+        "modelBiasMw": -1236.2,
+        "modelMaeMw": 1236.2,
         "assessment": "neutral"
       },
       {
         "code": "evening",
         "label": "19-23",
-        "hours": 4,
+        "hours": 5,
         "tempDelta24hMean": 1.2,
         "coolingDelta24hMean": 0.0,
-        "modelBiasMw": -402.0,
-        "modelMaeMw": 402.0,
+        "modelBiasMw": -187.7,
+        "modelMaeMw": 323.5,
         "assessment": "neutral"
       }
     ],
     "morningTransition": {
       "rows": 6,
-      "modelMaeMw": 382.5,
-      "modelBiasMw": 18.7,
+      "modelMaeMw": 477.0,
+      "modelBiasMw": -456.3,
       "maxErrorHour": 10,
-      "maxAbsErrorMw": 934.6,
+      "maxAbsErrorMw": 1294.6,
       "morningLagDeltaExcessMeanMw": -460.2,
       "coolingDelta24hMeanC": 0.0,
       "publishedVsRecalculatedGapMaxAbsMw": 566.3,
@@ -501,10 +511,10 @@
     ],
     "summary": {
       "rows": 6,
-      "modelMaeMw": 382.5,
-      "modelBiasMw": 18.7,
+      "modelMaeMw": 477.0,
+      "modelBiasMw": -456.3,
       "maxErrorHour": 10,
-      "maxAbsErrorMw": 934.6,
+      "maxAbsErrorMw": 1294.6,
       "morningLagDeltaExcessMeanMw": -460.2,
       "coolingDelta24hMeanC": 0.0,
       "publishedVsRecalculatedGapMaxAbsMw": 566.3,
@@ -524,8 +534,8 @@
         "preCalibrationForecastMw": 37544.9,
         "postCalibrationForecastMw": 37544.9,
         "servedForecastMw": 37342.2,
-        "actualMw": 36660,
-        "modelErrorMw": 682.2,
+        "actualMw": 37280,
+        "modelErrorMw": 62.2,
         "publishedVsRecalculatedGapMw": -202.7,
         "lag24HourlyDeltaMw": 4700,
         "recentSameBusinessTypeDeltaMeanMw": 3586.2,
@@ -546,8 +556,8 @@
         "preCalibrationForecastMw": 41017.9,
         "postCalibrationForecastMw": 41017.9,
         "servedForecastMw": 40757.5,
-        "actualMw": 40490,
-        "modelErrorMw": 267.5,
+        "actualMw": 41080,
+        "modelErrorMw": -322.5,
         "publishedVsRecalculatedGapMw": -260.4,
         "lag24HourlyDeltaMw": 4140,
         "recentSameBusinessTypeDeltaMeanMw": 3732.5,
@@ -568,8 +578,8 @@
         "preCalibrationForecastMw": 44032.7,
         "postCalibrationForecastMw": 44032.7,
         "servedForecastMw": 43733.9,
-        "actualMw": 43570,
-        "modelErrorMw": 163.9,
+        "actualMw": 44120,
+        "modelErrorMw": -386.1,
         "publishedVsRecalculatedGapMw": -298.8,
         "lag24HourlyDeltaMw": 3340,
         "recentSameBusinessTypeDeltaMeanMw": 3470,
@@ -590,8 +600,8 @@
         "preCalibrationForecastMw": 44105.7,
         "postCalibrationForecastMw": 44105.7,
         "servedForecastMw": 44383.1,
-        "actualMw": 44540,
-        "modelErrorMw": -156.9,
+        "actualMw": 44970,
+        "modelErrorMw": -586.9,
         "publishedVsRecalculatedGapMw": 277.4,
         "lag24HourlyDeltaMw": 690,
         "recentSameBusinessTypeDeltaMeanMw": 1626.2,
@@ -612,8 +622,8 @@
         "preCalibrationForecastMw": 42716.7,
         "postCalibrationForecastMw": 42716.7,
         "servedForecastMw": 42605.4,
-        "actualMw": 43540,
-        "modelErrorMw": -934.6,
+        "actualMw": 43900,
+        "modelErrorMw": -1294.6,
         "publishedVsRecalculatedGapMw": -111.3,
         "lag24HourlyDeltaMw": -1960,
         "recentSameBusinessTypeDeltaMeanMw": -476.2,
@@ -634,8 +644,8 @@
         "preCalibrationForecastMw": 41373.7,
         "postCalibrationForecastMw": 41373.7,
         "servedForecastMw": 41940,
-        "actualMw": 41850,
-        "modelErrorMw": 90,
+        "actualMw": 42150,
+        "modelErrorMw": -210,
         "publishedVsRecalculatedGapMw": 566.3,
         "lag24HourlyDeltaMw": -2270,
         "recentSameBusinessTypeDeltaMeanMw": -537.5,
@@ -687,13 +697,13 @@
   "rows": [
     {
       "hour": 0,
-      "actualMw": 31650.0,
+      "actualMw": 31990.0,
       "modelForecastMw": 31786.2,
       "tepcoForecastMw": 31250.0,
-      "modelErrorMw": 136.2,
-      "tepcoErrorMw": -400.0,
-      "modelAbsErrorMw": 136.2,
-      "tepcoAbsErrorMw": 400.0,
+      "modelErrorMw": -203.8,
+      "tepcoErrorMw": -740.0,
+      "modelAbsErrorMw": 203.8,
+      "tepcoAbsErrorMw": 740.0,
       "calendarFeatures": {
         "hour": 0,
         "dayofweek": 2,
@@ -759,13 +769,13 @@
     },
     {
       "hour": 1,
-      "actualMw": 30150.0,
+      "actualMw": 30580.0,
       "modelForecastMw": 30292.8,
       "tepcoForecastMw": 29880.0,
-      "modelErrorMw": 142.8,
-      "tepcoErrorMw": -270.0,
-      "modelAbsErrorMw": 142.8,
-      "tepcoAbsErrorMw": 270.0,
+      "modelErrorMw": -287.2,
+      "tepcoErrorMw": -700.0,
+      "modelAbsErrorMw": 287.2,
+      "tepcoAbsErrorMw": 700.0,
       "calendarFeatures": {
         "hour": 1,
         "dayofweek": 2,
@@ -831,13 +841,13 @@
     },
     {
       "hour": 2,
-      "actualMw": 29600.0,
+      "actualMw": 30020.0,
       "modelForecastMw": 30143.4,
       "tepcoForecastMw": 29450.0,
-      "modelErrorMw": 543.4,
-      "tepcoErrorMw": -150.0,
-      "modelAbsErrorMw": 543.4,
-      "tepcoAbsErrorMw": 150.0,
+      "modelErrorMw": 123.4,
+      "tepcoErrorMw": -570.0,
+      "modelAbsErrorMw": 123.4,
+      "tepcoAbsErrorMw": 570.0,
       "calendarFeatures": {
         "hour": 2,
         "dayofweek": 2,
@@ -903,13 +913,13 @@
     },
     {
       "hour": 3,
-      "actualMw": 29580.0,
+      "actualMw": 30020.0,
       "modelForecastMw": 30212.5,
       "tepcoForecastMw": 29470.0,
-      "modelErrorMw": 632.5,
-      "tepcoErrorMw": -110.0,
-      "modelAbsErrorMw": 632.5,
-      "tepcoAbsErrorMw": 110.0,
+      "modelErrorMw": 192.5,
+      "tepcoErrorMw": -550.0,
+      "modelAbsErrorMw": 192.5,
+      "tepcoAbsErrorMw": 550.0,
       "calendarFeatures": {
         "hour": 3,
         "dayofweek": 2,
@@ -975,13 +985,13 @@
     },
     {
       "hour": 4,
-      "actualMw": 30140.0,
+      "actualMw": 30630.0,
       "modelForecastMw": 30230.3,
       "tepcoForecastMw": 30010.0,
-      "modelErrorMw": 90.3,
-      "tepcoErrorMw": -130.0,
-      "modelAbsErrorMw": 90.3,
-      "tepcoAbsErrorMw": 130.0,
+      "modelErrorMw": -399.7,
+      "tepcoErrorMw": -620.0,
+      "modelAbsErrorMw": 399.7,
+      "tepcoAbsErrorMw": 620.0,
       "calendarFeatures": {
         "hour": 4,
         "dayofweek": 2,
@@ -1047,13 +1057,13 @@
     },
     {
       "hour": 5,
-      "actualMw": 32280.0,
+      "actualMw": 32890.0,
       "modelForecastMw": 32040.9,
       "tepcoForecastMw": 32360.0,
-      "modelErrorMw": -239.1,
-      "tepcoErrorMw": 80.0,
-      "modelAbsErrorMw": 239.1,
-      "tepcoAbsErrorMw": 80.0,
+      "modelErrorMw": -849.1,
+      "tepcoErrorMw": -530.0,
+      "modelAbsErrorMw": 849.1,
+      "tepcoAbsErrorMw": 530.0,
       "calendarFeatures": {
         "hour": 5,
         "dayofweek": 2,
@@ -1119,13 +1129,13 @@
     },
     {
       "hour": 6,
-      "actualMw": 36660.0,
+      "actualMw": 37280.0,
       "modelForecastMw": 37342.2,
       "tepcoForecastMw": 36740.0,
-      "modelErrorMw": 682.2,
-      "tepcoErrorMw": 80.0,
-      "modelAbsErrorMw": 682.2,
-      "tepcoAbsErrorMw": 80.0,
+      "modelErrorMw": 62.2,
+      "tepcoErrorMw": -540.0,
+      "modelAbsErrorMw": 62.2,
+      "tepcoAbsErrorMw": 540.0,
       "calendarFeatures": {
         "hour": 6,
         "dayofweek": 2,
@@ -1191,13 +1201,13 @@
     },
     {
       "hour": 7,
-      "actualMw": 40490.0,
+      "actualMw": 41080.0,
       "modelForecastMw": 40757.5,
       "tepcoForecastMw": 40980.0,
-      "modelErrorMw": 267.5,
-      "tepcoErrorMw": 490.0,
-      "modelAbsErrorMw": 267.5,
-      "tepcoAbsErrorMw": 490.0,
+      "modelErrorMw": -322.5,
+      "tepcoErrorMw": -100.0,
+      "modelAbsErrorMw": 322.5,
+      "tepcoAbsErrorMw": 100.0,
       "calendarFeatures": {
         "hour": 7,
         "dayofweek": 2,
@@ -1263,13 +1273,13 @@
     },
     {
       "hour": 8,
-      "actualMw": 43570.0,
+      "actualMw": 44120.0,
       "modelForecastMw": 43733.9,
       "tepcoForecastMw": 43610.0,
-      "modelErrorMw": 163.9,
-      "tepcoErrorMw": 40.0,
-      "modelAbsErrorMw": 163.9,
-      "tepcoAbsErrorMw": 40.0,
+      "modelErrorMw": -386.1,
+      "tepcoErrorMw": -510.0,
+      "modelAbsErrorMw": 386.1,
+      "tepcoAbsErrorMw": 510.0,
       "calendarFeatures": {
         "hour": 8,
         "dayofweek": 2,
@@ -1335,13 +1345,13 @@
     },
     {
       "hour": 9,
-      "actualMw": 44540.0,
+      "actualMw": 44970.0,
       "modelForecastMw": 44383.1,
       "tepcoForecastMw": 43890.0,
-      "modelErrorMw": -156.9,
-      "tepcoErrorMw": -650.0,
-      "modelAbsErrorMw": 156.9,
-      "tepcoAbsErrorMw": 650.0,
+      "modelErrorMw": -586.9,
+      "tepcoErrorMw": -1080.0,
+      "modelAbsErrorMw": 586.9,
+      "tepcoAbsErrorMw": 1080.0,
       "calendarFeatures": {
         "hour": 9,
         "dayofweek": 2,
@@ -1407,13 +1417,13 @@
     },
     {
       "hour": 10,
-      "actualMw": 43540.0,
+      "actualMw": 43900.0,
       "modelForecastMw": 42605.4,
       "tepcoForecastMw": 42500.0,
-      "modelErrorMw": -934.6,
-      "tepcoErrorMw": -1040.0,
-      "modelAbsErrorMw": 934.6,
-      "tepcoAbsErrorMw": 1040.0,
+      "modelErrorMw": -1294.6,
+      "tepcoErrorMw": -1400.0,
+      "modelAbsErrorMw": 1294.6,
+      "tepcoAbsErrorMw": 1400.0,
       "calendarFeatures": {
         "hour": 10,
         "dayofweek": 2,
@@ -1479,13 +1489,13 @@
     },
     {
       "hour": 11,
-      "actualMw": 41850.0,
+      "actualMw": 42150.0,
       "modelForecastMw": 41940.0,
       "tepcoForecastMw": 41760.0,
-      "modelErrorMw": 90.0,
-      "tepcoErrorMw": -90.0,
-      "modelAbsErrorMw": 90.0,
-      "tepcoAbsErrorMw": 90.0,
+      "modelErrorMw": -210.0,
+      "tepcoErrorMw": -390.0,
+      "modelAbsErrorMw": 210.0,
+      "tepcoAbsErrorMw": 390.0,
       "calendarFeatures": {
         "hour": 11,
         "dayofweek": 2,
@@ -1551,13 +1561,13 @@
     },
     {
       "hour": 12,
-      "actualMw": 40400.0,
+      "actualMw": 40390.0,
       "modelForecastMw": 39250.0,
       "tepcoForecastMw": 40220.0,
-      "modelErrorMw": -1150.0,
-      "tepcoErrorMw": -180.0,
-      "modelAbsErrorMw": 1150.0,
-      "tepcoAbsErrorMw": 180.0,
+      "modelErrorMw": -1140.0,
+      "tepcoErrorMw": -170.0,
+      "modelAbsErrorMw": 1140.0,
+      "tepcoAbsErrorMw": 170.0,
       "calendarFeatures": {
         "hour": 12,
         "dayofweek": 2,
@@ -1695,13 +1705,13 @@
     },
     {
       "hour": 14,
-      "actualMw": 41360.0,
+      "actualMw": 41350.0,
       "modelForecastMw": 39276.3,
       "tepcoForecastMw": 39770.0,
-      "modelErrorMw": -2083.7,
-      "tepcoErrorMw": -1590.0,
-      "modelAbsErrorMw": 2083.7,
-      "tepcoAbsErrorMw": 1590.0,
+      "modelErrorMw": -2073.7,
+      "tepcoErrorMw": -1580.0,
+      "modelAbsErrorMw": 2073.7,
+      "tepcoAbsErrorMw": 1580.0,
       "calendarFeatures": {
         "hour": 14,
         "dayofweek": 2,
@@ -1839,13 +1849,13 @@
     },
     {
       "hour": 16,
-      "actualMw": 42260.0,
+      "actualMw": 42320.0,
       "modelForecastMw": 41243.0,
       "tepcoForecastMw": 42080.0,
-      "modelErrorMw": -1017.0,
-      "tepcoErrorMw": -180.0,
-      "modelAbsErrorMw": 1017.0,
-      "tepcoAbsErrorMw": 180.0,
+      "modelErrorMw": -1077.0,
+      "tepcoErrorMw": -240.0,
+      "modelAbsErrorMw": 1077.0,
+      "tepcoAbsErrorMw": 240.0,
       "calendarFeatures": {
         "hour": 16,
         "dayofweek": 2,
@@ -1911,13 +1921,13 @@
     },
     {
       "hour": 17,
-      "actualMw": 42970.0,
+      "actualMw": 42980.0,
       "modelForecastMw": 41362.4,
       "tepcoForecastMw": 42740.0,
-      "modelErrorMw": -1607.6,
-      "tepcoErrorMw": -230.0,
-      "modelAbsErrorMw": 1607.6,
-      "tepcoAbsErrorMw": 230.0,
+      "modelErrorMw": -1617.6,
+      "tepcoErrorMw": -240.0,
+      "modelAbsErrorMw": 1617.6,
+      "tepcoAbsErrorMw": 240.0,
       "calendarFeatures": {
         "hour": 17,
         "dayofweek": 2,
@@ -1983,13 +1993,13 @@
     },
     {
       "hour": 18,
-      "actualMw": 42680.0,
+      "actualMw": 42670.0,
       "modelForecastMw": 41656.1,
       "tepcoForecastMw": 42590.0,
-      "modelErrorMw": -1023.9,
-      "tepcoErrorMw": -90.0,
-      "modelAbsErrorMw": 1023.9,
-      "tepcoAbsErrorMw": 90.0,
+      "modelErrorMw": -1013.9,
+      "tepcoErrorMw": -80.0,
+      "modelAbsErrorMw": 1013.9,
+      "tepcoAbsErrorMw": 80.0,
       "calendarFeatures": {
         "hour": 18,
         "dayofweek": 2,
@@ -2055,13 +2065,13 @@
     },
     {
       "hour": 19,
-      "actualMw": 41770.0,
+      "actualMw": 41720.0,
       "modelForecastMw": 41080.0,
       "tepcoForecastMw": 41710.0,
-      "modelErrorMw": -690.0,
-      "tepcoErrorMw": -60.0,
-      "modelAbsErrorMw": 690.0,
-      "tepcoAbsErrorMw": 60.0,
+      "modelErrorMw": -640.0,
+      "tepcoErrorMw": -10.0,
+      "modelAbsErrorMw": 640.0,
+      "tepcoAbsErrorMw": 10.0,
       "calendarFeatures": {
         "hour": 19,
         "dayofweek": 2,
@@ -2127,13 +2137,13 @@
     },
     {
       "hour": 20,
-      "actualMw": 40440.0,
+      "actualMw": 40380.0,
       "modelForecastMw": 40288.8,
       "tepcoForecastMw": 40560.0,
-      "modelErrorMw": -151.2,
-      "tepcoErrorMw": 120.0,
-      "modelAbsErrorMw": 151.2,
-      "tepcoAbsErrorMw": 120.0,
+      "modelErrorMw": -91.2,
+      "tepcoErrorMw": 180.0,
+      "modelAbsErrorMw": 91.2,
+      "tepcoAbsErrorMw": 180.0,
       "calendarFeatures": {
         "hour": 20,
         "dayofweek": 2,
@@ -2199,13 +2209,13 @@
     },
     {
       "hour": 21,
-      "actualMw": 38490.0,
+      "actualMw": 38370.0,
       "modelForecastMw": 37840.0,
       "tepcoForecastMw": 38500.0,
-      "modelErrorMw": -650.0,
-      "tepcoErrorMw": 10.0,
-      "modelAbsErrorMw": 650.0,
-      "tepcoAbsErrorMw": 10.0,
+      "modelErrorMw": -530.0,
+      "tepcoErrorMw": 130.0,
+      "modelAbsErrorMw": 530.0,
+      "tepcoAbsErrorMw": 130.0,
       "calendarFeatures": {
         "hour": 21,
         "dayofweek": 2,
@@ -2271,13 +2281,13 @@
     },
     {
       "hour": 22,
-      "actualMw": 36130.0,
+      "actualMw": 36030.0,
       "modelForecastMw": 36013.2,
       "tepcoForecastMw": 36010.0,
-      "modelErrorMw": -116.8,
-      "tepcoErrorMw": -120.0,
-      "modelAbsErrorMw": 116.8,
-      "tepcoAbsErrorMw": 120.0,
+      "modelErrorMw": -16.8,
+      "tepcoErrorMw": -20.0,
+      "modelAbsErrorMw": 16.8,
+      "tepcoAbsErrorMw": 20.0,
       "calendarFeatures": {
         "hour": 22,
         "dayofweek": 2,
@@ -2334,6 +2344,78 @@
         "temp_72h_mean": 4.528,
         "cooling_degree_72h_mean": 0,
         "heating_degree_72h_mean": 13.472,
+        "business_late_afternoon_x_temp_delta_1h": 0,
+        "business_late_afternoon_x_cooling_delta_1h": 0,
+        "business_morning_x_humidity_delta_24h": 0,
+        "business_morning_x_discomfort_delta_24h": 0,
+        "business_daytime_x_discomfort_index": 0
+      }
+    },
+    {
+      "hour": 23,
+      "actualMw": 33380.0,
+      "modelForecastMw": 33719.6,
+      "tepcoForecastMw": 33360.0,
+      "modelErrorMw": 339.6,
+      "tepcoErrorMw": -20.0,
+      "modelAbsErrorMw": 339.6,
+      "tepcoAbsErrorMw": 20.0,
+      "calendarFeatures": {
+        "hour": 23,
+        "dayofweek": 2,
+        "month": 12,
+        "is_holiday": 0,
+        "is_weekend": 0,
+        "is_non_business_day": 0,
+        "consec_holiday_len": 0,
+        "days_since_holiday_end": 3
+      },
+      "lagFeatures": {
+        "lag_24h": 34220,
+        "lag_48h": 36320,
+        "lag_168h": 31750,
+        "lag_336h": 28900,
+        "lag_24h_hourly_delta": -2490,
+        "lag_168h_hourly_delta": -2550,
+        "lag_last_biz_hour": 34220,
+        "lag_last_nonhol_hour": 34220,
+        "recent_same_business_type_mean": 31938.75,
+        "recent_same_business_type_delta_mean": -2311.25,
+        "business_midday_x_lag_24h_delta": 0,
+        "business_midday_x_recent_delta_mean": 0,
+        "lag_24h_business_type_mismatch": 0,
+        "lag_24h_mismatch_x_business_hour": 0,
+        "lag_24h_to_last_biz_gap": 0,
+        "lag_24h_to_same_business_type_gap": -2281.25,
+        "lag_24h_gap_x_business_hour": 0
+      },
+      "weatherFeatures": {
+        "temp_c": 6.1,
+        "apparent_temp_c": 2.3,
+        "humidity_pct": 89,
+        "discomfort_index": 43.9,
+        "cooling_degree": 0,
+        "heating_degree": 11.9,
+        "apparent_cooling_degree": 0,
+        "temp_anomaly_7d": -0.991,
+        "temp_anomaly_doy": -0.771,
+        "temp_delta_24h": 1.1,
+        "cooling_delta_24h": 0,
+        "temp_delta_168h": -2.1,
+        "cooling_delta_168h": 0,
+        "temp_delta_1h": -0.3,
+        "temp_delta_2h": -1.4,
+        "apparent_temp_delta_1h": -0.7,
+        "cooling_delta_1h": 0,
+        "humidity_delta_24h": 7,
+        "discomfort_delta_24h": 1.2,
+        "cooling_degree_3h_mean": 0,
+        "cooling_degree_6h_mean": 0,
+        "heating_degree_3h_mean": 11.333,
+        "heating_degree_6h_mean": 11.033,
+        "temp_72h_mean": 4.592,
+        "cooling_degree_72h_mean": 0,
+        "heating_degree_72h_mean": 13.408,
         "business_late_afternoon_x_temp_delta_1h": 0,
         "business_late_afternoon_x_cooling_delta_1h": 0,
         "business_morning_x_humidity_delta_24h": 0,
