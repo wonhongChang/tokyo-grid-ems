@@ -141,7 +141,7 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
       {!maeOK && <p className="brief-finding">{slots && <strong>{w.hours}: {points.length}/24</strong>}{w.insufficient}</p>}
       {pattern && maeOK && <div className="brief-finding"><strong>{w.repeat}{locale==='ja'?'：':': '}</strong>{children(pattern).map(element)}</div>}
     </section>
-    {slots && <BriefDayChart slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
+    {slots && <BriefDayChart date={report.date} actualStatus={v.actualStatus ?? 'unknown'} slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
     <BandFigure rows={periods} locale={locale}/>
     {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
     {v.actualStatus==='finalized' && d0 && pair && d0.basis==='last_retained_refit_before_start'

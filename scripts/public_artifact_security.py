@@ -118,8 +118,8 @@ def prepare(root: Path, *, pages: bool = False, worktree: bool = False) -> None:
         raise UnsafeArtifact("missing Pages entry point")
     scrub_legacy_status(root)
     if pages:
-        # The data branch is public. Do not ship the numeric research ledger with the UI.
-        for name in ("d0-shadow", "forecast-audit"):
+        # No research ledgers (including encrypted receipts) in the Pages artifact.
+        for name in ("d0-shadow", "forecast-audit", "d0-innovation-shadow"):
             ledger = root / "ops" / name
             if ledger.exists():
                 import shutil

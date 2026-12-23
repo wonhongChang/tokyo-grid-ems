@@ -70,6 +70,22 @@
 .brief-actions > details:last-child, .brief-actions > .brief-research:last-child > details:last-child { border-bottom:0; }
 .brief-byline { display:flex; flex-wrap:wrap; column-gap:1em; }
 .brief-vintage small { font-size:13px; }
+.ops-v8 .brief-weather { margin:6px 0 0; border-block:1px solid var(--border); padding:8px 0 0; }
+.ops-v8 .brief-weather h3 { margin:0; font-size:15px; }
+.ops-v8 .brief-weather button {
+  display:inline-flex; align-items:center; gap:6px; background:transparent; border:none;
+  padding:4px 0; font:inherit; color:inherit; cursor:pointer;
+}
+.ops-v8 .brief-weather button[aria-pressed=false] i { color:#84939c !important; }
+.ops-v8 .brief-weather button[aria-pressed=false]:not(:disabled) { text-decoration:line-through; }
+.ops-v8 .brief-weather button:disabled { cursor:default; }
+.ops-v8 .brief-weather .forecastC { border-top-style:dashed; }
+.ops-v8 .brief-weather .sunMinutes { background:currentColor; width:10px; height:10px; border:none; opacity:.68; }
+.ops-v8 .brief-weather-chart { height:148px; min-width:0; }
+.ops-v8 .brief-weather-units { display:flex; justify-content:space-between; font-size:13px; color:#495d68; }
+.ops-v8 .brief-weather-details { border-top:1px solid var(--border); padding-top:5px; }
+.ops-v8 .brief-weather-sources { font-size:13px; border-bottom:none; padding-bottom:0; }
+.ops-v8 .brief-weather-sources p { color:#415965; }
 @media(max-width:600px) {
   .tab-content.ops-v8-layout { padding: 10px; }
   .ops-v8-layout .ops-report-controls { flex-direction: row; align-items: center; padding: 6px 10px; margin-bottom: 8px; }
@@ -81,6 +97,9 @@
   .brief-metrics > div:nth-child(3) { padding-left:0; border-left:0; }
   .ops-v8 .brief-metrics dd { font-size:20px; }
   .brief-curve { height:154px; }
+  .ops-v8 .brief-weather-chart { height:132px; }
+  .ops-v8 .brief-weather .brief-legend { gap:0 14px; }
+  .ops-v8 .brief-weather button { min-height:32px; }
   .brief-figure-head { align-items:flex-start; }
   .brief-legend { gap:3px 12px; }
   .brief-figure { margin:12px 0; }

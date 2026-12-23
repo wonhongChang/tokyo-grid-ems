@@ -258,6 +258,17 @@ def main():
                 print("H1 data publication receipts:", json.dumps(proofs, separators=(",", ":")))
         except (OSError, ValueError, TypeError, KeyError) as exc:
             print(f"::warning::Optional hourly display unavailable: {type(exc).__name__}")
+        if os.environ.get("TGEMS_REPORT_WEATHER") != "0":
+            try:
+                if __package__:
+                    from .report_weather import project as weather
+                else:
+                    from report_weather import project as weather
+                days = weather(Path("web/public"), Path("web/dist"))
+                print(f"Report weather: {days} days")
+            except Exception as exc:
+                # No receipt contents, paths or exception details in release logs.
+                print(f"::warning::Optional report weather unavailable: {type(exc).__name__}")
         dest.write_text(
             json.dumps(mark),
             encoding="utf-8",
