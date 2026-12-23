@@ -4,7 +4,7 @@
   "availability": "ok",
   "summary": {
     "critical": 0,
-    "warning": 2,
+    "warning": 5,
     "info": 0
   },
   "events": [
@@ -36,6 +36,51 @@
       "reason": "Usage 94.0% exceeded warning threshold 92.0%",
       "tags": [
         "kpi"
+      ]
+    },
+    {
+      "id": "2026-12-23T15:00:00+09:00_reserve_risk",
+      "type": "reserve_risk",
+      "severity": "warning",
+      "startAt": "2026-12-23T15:00:00+09:00",
+      "endAt": "2026-12-23T16:00:00+09:00",
+      "metric": "usage_pct",
+      "usagePct": 94.0,
+      "thresholdPct": 92.0,
+      "supplyMw": 43450.0,
+      "reason": "Usage 94.0% exceeded warning threshold 92.0%",
+      "tags": [
+        "kpi"
+      ]
+    },
+    {
+      "id": "2026-12-23T16:00:00+09:00_reserve_risk",
+      "type": "reserve_risk",
+      "severity": "warning",
+      "startAt": "2026-12-23T16:00:00+09:00",
+      "endAt": "2026-12-23T17:00:00+09:00",
+      "metric": "usage_pct",
+      "usagePct": 93.0,
+      "thresholdPct": 92.0,
+      "supplyMw": 45000.0,
+      "reason": "Usage 93.0% exceeded warning threshold 92.0%",
+      "tags": [
+        "kpi"
+      ]
+    },
+    {
+      "id": "2026-12-23T13:00:00+09:00_drift",
+      "type": "drift",
+      "severity": "warning",
+      "startAt": "2026-12-23T13:00:00+09:00",
+      "endAt": "2026-12-23T16:00:00+09:00",
+      "metric": "residual_mw",
+      "residualAvgMw": 1693.0,
+      "method": "ewma",
+      "thresholdMw": 800.0,
+      "reason": "EWMA residual above ±800 MW for 4 consecutive hours",
+      "tags": [
+        "residual"
       ]
     }
   ]
