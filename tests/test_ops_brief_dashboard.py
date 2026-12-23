@@ -153,3 +153,48 @@ def test_transport_failure_consumes_one_call_and_preserves_every_node(tmp_path,m
 @pytest.mark.parametrize("unsafe",['<img src="x">','<a href="https://example.org">link</a>','<p onclick="alert(0)">x</p>','<script>x</script>'])
 def test_dashboard_does_not_ship_executable_markup(unsafe):
     with pytest.raises(ValueError):view._Contents().feed("<main>"+unsafe+"</main>")
+
+
+@pytest.mark.parametrize("fault", ["ok", "foreign_id", "forged_number", "claim", "multiple", "empty"])
+def test_curve_finding_is_one_typed_relation_or_nothing(tmp_path, monkeypatch, fault):
+    seed(tmp_path, monkeypatch)
+    monkeypatch.setattr(live, "_clean_env_value", lambda *_: "offline-test-key")
+    calls = []
+
+    def response(request, *args, attempt_limit):
+        calls.append(request)
+        assert attempt_limit == 1
+        data = json.loads(request["input"])
+        assert [r[0] for r in data["hourly"]] == list(range(24))
+        item = dict(evidenceId="change/09:00→10:00", claim="opposite_directions")
+        assert any(o["evidenceId"] == item["evidenceId"] for o in data["options"])
+        if fault == "claim":
+            item["claim"] = "published_closer"
+        if fault == "foreign_id":
+            item["evidenceId"] = "change/09:00→11:00"
+        if fault == "forged_number":
+            item["actualChange"] = 500
+        answers = [] if fault == "empty" else [item, item] if fault == "multiple" else [item]
+        return dict(model=view.MODEL, status="completed", output_text=json.dumps(dict(observations=answers)))
+
+    monkeypatch.setattr(live, "_openai_request_json", response)
+    _, reports, budget = live.build_ai_daily_reports_multilingual(tmp_path, STAMP, use_openai=True)
+    assert len(calls) == budget["used"] == 1
+    for lang in ("ko", "en", "ja"):
+        v = reports[lang][0]["operationsBrief"]
+        assert v["advisoryStatus"] == ("selected" if fault == "ok" else "abstained" if fault == "empty" else "failed")
+        assert v["selection"] == ([dict(relation="change/09:00→10:00", claim="opposite_directions")]
+                                  if fault == "ok" else [])
+        assert any(node[1].get("id") == "point" for node in v["nodes"])
+
+
+def test_small_misses_without_a_priority_do_not_generate_a_research_prompt(tmp_path, monkeypatch):
+    seed(tmp_path, monkeypatch)
+    anchor = live._build_fallback_ai_daily_report(tmp_path, DAY, STAMP, "en")
+    brief = view.build(tmp_path, DAY, anchor)
+    for key, row in brief["rows"].items():
+        if key.startswith("point/"):
+            row["cells"]["actual"] += 40000
+            row["cells"]["published"] += 40000
+    monkeypatch.setattr(live, "_openai_request_json", Mock(side_effect=AssertionError("no API needed")))
+    assert view._select(tmp_path, anchor, brief, "key", {"remaining": 1}) == ([], "no_eligible_evidence")

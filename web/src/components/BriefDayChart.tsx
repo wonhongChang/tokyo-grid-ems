@@ -4,7 +4,8 @@ import type { Slot } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
 import type { Locale } from '../i18n'
 import { useFetch } from '../hooks/useFetch'
-import { BriefWeather, WeatherDetails } from './BriefWeather'
+import { BriefWeather, WeatherDetails, WeatherFinding } from './BriefWeather'
+import type { Focus } from '../reportFocus'
 import { weatherHours } from './briefWeatherData'
 
 const colors = {actual:'#bf510d', published:'#255ec4', tepco:'#7552b0', under:'#276692', over:'#a45227'}
@@ -21,10 +22,11 @@ interface Props {
   locale: Locale
   worst: Slot
   best: Slot
+  focus: Focus|null
   demandNote?: ReactNode
 }
 
-export function BriefDayChart({date, actualStatus, slots, locale, worst, best, demandNote}: Props) {
+export function BriefDayChart({date, actualStatus, slots, locale, worst, best, demandNote,focus}: Props) {
   const w=briefCopy[locale], [hour,setHour]=useState(worst.hour)
   const {data} = useFetch<unknown>(date >= '2026-12-22' ? import.meta.env.BASE_URL+'reports/weather/'+date+'.json' : null)
   const weather = useMemo(() => weatherHours(data, date, slots)?.map(r=>({...r,time:hourText(r.hour)})), [data,date,slots])
@@ -61,6 +63,7 @@ export function BriefDayChart({date, actualStatus, slots, locale, worst, best, d
       </LineChart></ResponsiveContainer>
     </div>
     {weather && <BriefWeather rows={weather} active={hourText(hour)} x={x} axis={axis} locale={locale} onPoint={onPoint}/>}
+    {weather && focus && <WeatherFinding rows={weather} focus={focus} locale={locale} date={date}/>}
     <div className="brief-error-head"><h3>{w.errors}</h3><span>{w.errorBasis}</span></div>
     <div className="brief-bars" role="group" aria-label={w.errors}>
       <ResponsiveContainer width="100%" height="100%"><BarChart data={rows} margin={plotMargin} onMouseMove={weather ? onPoint : undefined} onClick={onPoint} accessibilityLayer>

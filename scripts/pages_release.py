@@ -269,6 +269,15 @@ def main():
             except Exception as exc:
                 # No receipt contents, paths or exception details in release logs.
                 print(f"::warning::Optional report weather unavailable: {type(exc).__name__}")
+        try:
+            if __package__:
+                from .report_trend import project as trend
+            else:
+                from report_trend import project as trend
+            days = trend(Path("web/public"), Path("web/dist"))
+            print(f"Report trend: {days} days")
+        except Exception as exc:
+            print(f"::warning::Optional report trend unavailable: {type(exc).__name__}")
         dest.write_text(
             json.dumps(mark),
             encoding="utf-8",

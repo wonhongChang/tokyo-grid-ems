@@ -2,12 +2,14 @@ import { createElement, type MouseEvent, type ReactNode } from 'react'
 import type { AIDailyReport } from '../types'
 import { TRANSLATIONS, type Locale } from '../i18n'
 import { HourlyScores } from './NextHour'
-import { byId, chartSlots, children, isTag, revisionOnlyCount, verifiedAdvice, type BriefNode as Node, type Slot, type Tag } from '../briefEvidence'
+import { byId, chartSlots, children, isTag, revisionOnlyCount, verifiedAdvice, type BriefNode as Node, type Slot } from '../briefEvidence'
 import { briefCopy } from '../briefCopy'
 import { comparisonPair } from '../d0Display'
 import { BriefDayChart, fmt, hourText } from './BriefDayChart'
-import { dayBands, largestRise, missCluster, observedPeaks, priorComparison, vintageContext } from '../reportFindings'
-import { BandFigure, DayReading, DemandNote, VintageReading } from './BriefFindings'
+import { dayBands, largestRise, observedPeaks, priorComparison, turningContext, vintageContext } from '../reportFindings'
+import { dailyFocus, reportContext } from '../reportFocus'
+import { useFetch } from '../hooks/useFetch'
+import { BandFigure, ComparisonNote, DayReading, DemandNote, NextCheck, RevisionNote, TurningReading, VintageReading } from './BriefFindings'
 import './operationsBrief.css'
 
 const tags = new Set('header small h1 h2 section p b details summary div table thead tbody tr th td a dl dt dd code'.split(' '))
@@ -97,6 +99,7 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
   const priorPeak=priorNodes && prior && observedPeaks(priorNodes,
     chartSlots(priorNodes,prior)?.filter((s):s is Slot=>s!==null) ?? [])[0]
   const reading=advice && vintageContext(nodes,advice,points,report.inputSnapshot?.createdAt ?? '')
+  const turn=advice && turningContext(nodes,advice,points)
   const rise=maeOK ? largestRise(nodes,points) : null
   const meta=g.advisory
   const states=['selected','abstained','not_requested','no_eligible_evidence','failed','input_unavailable'] as const
@@ -122,15 +125,25 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
     for(let box=row.closest('details');box;box=box.parentElement?.closest('details')??null) box.open=true
     row.focus({preventScroll:true});row.scrollIntoView({block:'center'})
   }
-  const tail=(node:Tag)=>children(node).filter(n=>!isTag(n)||n[0]!=='summary').map(element)
   const check=children(next).filter(n=>!isTag(n)||n[0]!=='b').map(n=>typeof n==='string'?n.replace(/^\s*·\s*/,''):n)
   const revisions=maeOK ? revisionOnlyCount(check,byId(nodes,'check'),locale) : null
+  const focus=maeOK && report.availability==='ok' && report.timezone==='Asia/Tokyo' &&
+    report.dataQuality.observedHours===24 && report.dataQuality.fallbackActualHours===0 && v.actualStatus!=='provisional'
+    ? dailyFocus(points,summary.modelMaeMw!,summary.tepcoMaeMw!,!!repeat || (!!byId(nodes,'check') && revisions===null)) : null
+  const {data:trend}=useFetch<unknown>(focus ? import.meta.env.BASE_URL+'reports/trend.json' : null,'no-cache')
+  const context=focus && reportContext(trend,report,focus)
+  const showAdvice=!!focus && !!(reading || turn)
+  const calendar=context?.calendar && {
+    holiday:{ja:'祝日',ko:'공휴일',en:'Public holiday'},
+    break:{ja:'連休中',ko:'연휴 중',en:'Consecutive non-business days'},
+    return:{ja:'休み明けの営業日',ko:'휴일 후 첫 영업일',en:'First business day after a break'},
+  }[context.calendar][locale]
   return <article lang={locale} className="ops-v8" data-report-layout="v8" onClick={showEvidence}>
-    <header className="brief-heading"><div className="brief-dateline"><time dateTime={report.date}>{report.date}</time> · JST</div>
+    <header className="brief-heading"><div className="brief-dateline"><time dateTime={report.date}>{report.date}</time> · JST{calendar && ' · '+calendar}</div>
       <h1>{w.title}</h1><div className="brief-byline"><span>{w.created}: {created}</span><span>{w.observed}: {w[v.actualStatus??'unknown']}</span></div>
     </header>
     <section id="ops-v8-brief" aria-label={w.insights}>
-      {maeOK && <DayReading locale={locale} bands={periods} prior={previous} cluster={missCluster(points)}/>}
+      {focus && <DayReading locale={locale} focus={focus}/>}
       {maeOK && <><dl className="brief-metrics">
         {peak && <div><dt>{w.peak}</dt><dd>{fmt(peak.actual,locale)} <small>MW</small></dd><dd className="brief-metric-sub">{times} JST</dd>
           {priorPeak && <dd className="brief-metric-sub">{{ko:'전일',ja:'前日',en:'Previous day'}[locale]} {fmt(priorPeak.actual,locale)} MW</dd>}</div>}
@@ -139,11 +152,16 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
         <div><dt>{w.largest}</dt><dd>{fmt(worst.error,locale,true)} <small>MW</small></dd><dd className="brief-metric-sub">{hourText(worst.hour)} · {direction(worst)}</dd></div>
       </dl><p className="brief-method"><b>{w.fullScope} · {w.hours} {points.length}/24{verdict?' · '+verdict:''}</b><br/>{w.compare}</p></>}
       {!maeOK && <p className="brief-finding">{slots && <strong>{w.hours}: {points.length}/24</strong>}{w.insufficient}</p>}
-      {pattern && maeOK && <div className="brief-finding"><strong>{w.repeat}{locale==='ja'?'：':': '}</strong>{children(pattern).map(element)}</div>}
+      {focus && <ComparisonNote locale={locale} prior={previous} context={context}/>}
     </section>
-    {slots && <BriefDayChart date={report.date} actualStatus={v.actualStatus ?? 'unknown'} slots={slots} worst={worst} best={best} locale={locale} demandNote={<DemandNote rise={rise} locale={locale}/>}/>}
+    {slots && <BriefDayChart date={report.date} actualStatus={v.actualStatus ?? 'unknown'} slots={slots} worst={worst} best={best} locale={locale} focus={focus} demandNote={<DemandNote rise={rise} focus={focus} locale={locale}/>}/>}
+    <RevisionNote locale={locale} context={context}/>
     <BandFigure rows={periods} locale={locale}/>
-    {advice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>{reading ? <VintageReading context={reading} locale={locale}/> : tail(advice)}</section>}
+    {pattern && maeOK && <div className="brief-finding"><strong>{w.repeat}{locale==='ja'?'：':': '}</strong>{children(pattern).map(element)}</div>}
+    {showAdvice && <section className="brief-reading" id="ops-v8-luna"><h2>{w.reading}</h2>
+      {reading && <VintageReading context={reading} locale={locale}/>}
+      {turn && <TurningReading context={turn} locale={locale}/>}
+    </section>}
     {v.actualStatus==='finalized' && d0 && pair && d0.basis==='last_retained_refit_before_start'
       && d0.sampleTargets>0 && d0.evidence?.length===d0.sampleTargets
       && Number.isFinite(d0.referenceMaeMw) && Number.isFinite(d0.refitMaeMw) &&
@@ -165,7 +183,9 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
     {h1 && <section className="brief-reading"><h2>{TRANSLATIONS[locale].hourly.title}</h2>
       <p>{w.h1} (n={score.sampleTargets})</p>
       <p>MAE · <HourlyScores score={score} locale={locale}/></p></section>}
-    <section className="brief-actions" id="ops-v8-next"><h2>{w.follow}</h2><p>{!maeOK ? w.checkPairs : revisions!==null ? w.noPriority : check.map(element)}</p>
+    <section className="brief-actions" id="ops-v8-next"><h2>{w.follow}</h2>
+      {focus && revisions===null && byId(nodes,'check') && <NextCheck focus={focus} locale={locale}/>}
+      <p>{!maeOK ? w.checkPairs : revisions!==null ? w.noPriority : check.map(element)}</p>
       {revisions!==null && <details className="brief-revision-note"><summary>{w.issueHistory}</summary><p>{w.revisionNote(revisions)}</p></details>}
       {research && <div className="brief-research"><h3>{w.research}</h3>{element(research,0)}</div>}</section>
     <section className="brief-support"><h2>{w.more}</h2>
@@ -179,6 +199,6 @@ export function OperationsBrief({ nodes, locale, report, prior }: { nodes: Node[
       <code>{v.fingerprint}</code>
       <p><a href={import.meta.env.BASE_URL+'reports/ai/daily/'+locale+'/'+report.date+'.json'}>JSON</a>
         {' · '}<a href={'https://github.com/wonhongChang/tokyo-grid-ems/blob/main/docs/'+locale+'/review-bundle-cli.md'}>Review Bundle CLI</a></p>
-    </details>{advice && <small className="brief-credit">{w.credit}</small>}</footer>
+    </details>{showAdvice && <small className="brief-credit">{w.credit}</small>}</footer>
   </article>
 }

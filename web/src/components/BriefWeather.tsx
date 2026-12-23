@@ -4,6 +4,7 @@ import type { Locale } from '../i18n'
 import { briefCopy } from '../briefCopy'
 import { weatherCopy } from './briefWeatherCopy'
 import { weatherSummary, type WeatherHour } from './briefWeatherData'
+import type { Focus } from '../reportFocus'
 
 const fields = ['observedC', 'forecastC', 'sunMinutes'] as const
 const colors = { observedC: '#b0371a', forecastC: '#ce6417', sunMinutes: '#efb620' }
@@ -76,6 +77,25 @@ export function BriefWeather({rows, locale, active, axis, x, onPoint}: WeatherPr
     </div>
     <p className="brief-method">{c.basis}</p>
   </section>
+}
+
+export function WeatherFinding({rows,focus,locale,date}: {rows:WeatherHour[];focus:Focus;locale:Locale;date:string}) {
+  const {hour,error}=focus.worst
+  const r=rows[hour], before=rows[hour-1]
+  if (focus.kind==='steady' || focus.kind==='exact' || !before || r.observedC===null || before.observedC===null) return null
+  const time=(h:number)=>String(h).padStart(2,'0')+':00', h=time(hour)
+  const window=time(hour-1)+'–'+h
+  const t=temperature(before.observedC,locale)+' → '+temperature(r.observedC,locale)
+  const mw=(v:number)=>v.toLocaleString(locale,{maximumFractionDigits:1,signDisplay:'exceptZero'})+' MW'
+  const available=r.forecastC!==null && r.issuedAt && Date.parse(r.issuedAt)<Date.parse(date+'T'+h+':00+09:00')
+  const c=weatherCopy[locale]
+  const extra=[available && {ko:'시간 시작 전 예보',ja:'対象時刻前の予報',en:'Pre-hour forecast'}[locale]+' '+temperature(r.forecastC!,locale),
+    r.sunMinutes!==null && c.sunMinutes+' '+sunshine(r.sunMinutes,locale)+' ('+{ko:'사후 관측',ja:'事後の観測',en:'observed afterward'}[locale]+')'].filter(Boolean)
+  return <p className="brief-demand-note">{{
+    ko:`${window} 도쿄 관측 기온은 ${t}, 수요 변화는 ${mw(focus.demand)}였습니다. ${h} 예측 오차는 ${mw(error)}입니다. 같은 시간대의 관측만으로 원인을 알 수는 없습니다.`,
+    ja:`${window}の東京の観測気温は${t}、需要の変化は${mw(focus.demand)}でした。${h}の予測誤差は${mw(error)}です。同じ時間帯の観測だけでは原因を特定できません。`,
+    en:`${window} JST: observed Tokyo temperature ${t}; demand change ${mw(focus.demand)}. The forecast error at ${h} was ${mw(error)}. The timing alone does not establish a cause.`,
+  }[locale]}{extra.length>0 && <> {h} · {extra.join(' · ')}</>}</p>
 }
 
 export function WeatherDetails({rows, hour, locale}: {rows: WeatherHour[]; hour: number; locale: Locale}) {

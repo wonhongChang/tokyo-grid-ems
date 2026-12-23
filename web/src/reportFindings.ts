@@ -103,6 +103,20 @@ export function priorComparison(today: AIDailyReport, prior: AIDailyReport | nul
   return {previous:p, today:t, date:prior.date}
 }
 
+export function turningContext(nodes: BriefNode[], note: Tag, points: Slot[]) {
+  if (!complete(points)) return null
+  const href=children(note).filter(isTag).find(n=>n[0]==='a')?.[1].href ?? ''
+  const match=/^#row-(change\/([01]\d|2[0-3]):00→([01]\d|2[0-3]):00)$/.exec(href)
+  if (!match || Number(match[3])!==Number(match[2])+1) return null
+  const a=points[Number(match[2])], b=points[Number(match[3])]
+  const row=rowAt(byId(nodes,'change'),match[1])
+  if (!row) return null
+  const demand=cellNumber(row,'actualDelta'), forecast=cellNumber(row,'publishedDelta')
+  if (demand===null || forecast===null || demand*forecast>=0 ||
+      Math.abs(b.actual-a.actual-demand)>0.000001 || Math.abs(b.published-a.published-forecast)>0.000001) return null
+  return {id:match[1],a,b,demand,forecast}
+}
+
 export function vintageContext(nodes: BriefNode[], note: Tag | undefined, points: Slot[], asOf: string) {
   if (!note || !complete(points)) return null
   const href=children(note).filter(isTag).find(n=>n[0]==='a')?.[1].href ?? ''

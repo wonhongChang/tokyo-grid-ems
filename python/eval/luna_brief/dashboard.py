@@ -46,6 +46,46 @@ class _Contents(HTMLParser):
             raise ValueError("unbalanced brief")
 
 
+GUIDANCE = (
+    "Choose at most ONE useful follow-up for the Tokyo demand operator, or abstain. "
+    "The daily reading already reports the largest miss and nearby changes. Consider the whole "
+    "JST curve and recurring bands. Find a turning point where the published curve moved the "
+    "wrong way and widened a meaningful miss, or a counterexample where the retrospective "
+    "recalculation made a significant error worse. Prefer a linked observation that changes "
+    "what to check, not a repeat of the headline or a trivial wiggle. If there is no useful "
+    "additional evidence return an empty array. Return only one of the offered evidenceId and "
+    "claim pairs. Errors are published minus actual MW; changes are ending minus starting MW. "
+    "Adjacent hours are targets, NOT successive issues. Recalculations are NOT pre-hour forecasts. "
+    "Never infer a cause, risk, intervention, or vendor ranking."
+)
+
+
+def _reading_options(brief, evidence):
+    """Use the complete validated hourly table even when the legacy prompt left a turn out."""
+    rows = brief["rows"]
+    curve, choices = [], {}
+    for h in range(24):
+        time = f"{h:02d}:00"
+        cells = rows["point/" + time]["cells"]
+        curve.append([h, cells["actual"], cells["published"], cells["error"]])
+        if not h:
+            continue
+        ref = f"change/{h-1:02d}:00→{time}"
+        change = rows.get(ref, {}).get("cells", {})
+        da, dp = change.get("actualDelta"), change.get("publishedDelta")
+        if (da is not None and dp is not None and da * dp < 0
+                and da == relations._sub(cells["actual"], curve[-2][1])
+                and dp == relations._sub(cells["published"], curve[-2][2])):
+            choices[ref] = dict(evidenceId=ref, claim="opposite_directions", actualChange=da, publishedChange=dp)
+    for key, r in evidence.items():
+        if (r.get("kind") == "vintage" and abs(r["publishedMinusActual"]) < abs(r["recalculatedMinusActual"])
+                and abs(r["publishedMinusRecalculated"]) >= relations.live.FREEZE_GAP_THRESHOLD_MW):
+            choices[key] = dict(r, claim="published_closer")
+    return dict(hourlyColumns=["hourJst", "actualMW", "publishedMW", "errorMW"], hourly=curve,
+                largestMissHours=brief["ranked"], repeatedBands=brief["history"],
+                counterexample=brief["contrast"], options=list(choices.values()))
+
+
 def _select(public_dir, anchor, brief, key, budget):
     """Exactly one optional evidence selection for the date, shared across locales."""
     if not key or not budget.get("remaining") or brief["state"] != "daily_report_full":
@@ -54,27 +94,53 @@ def _select(public_dir, anchor, brief, key, budget):
     packet = live._sanitize_openai_context(live._load_openai_context(public_dir, anchor))["factPacket"]
     refs = relations.common.core.refs
     evidence = refs.evidence(packet)
-    if not any(r["kind"] in ("vintage", "shape") for r in evidence.values()):
+    if (packet.get("date") != brief["day"] or packet.get("inputSnapshot") !=
+            live._compact_input_snapshot_for_prompt(anchor["inputSnapshot"])):
+        return [], "unavailable"
+    context = _reading_options(brief, evidence)
+    hourly = context["hourly"]
+    # Match the report's low-error reading, not the relative TEPCO verdict.
+    quiet = (brief["action"] == "none" and not brief["history"]
+             and all(a > 0 and abs(e)*100 <= 3*a for _, a, _, e in hourly)
+             and sum(abs(row[3]) for row in hourly)*100 <= 1.5*sum(row[1] for row in hourly))
+    if quiet or not context["options"]:
         return [], "no_eligible_evidence"
+    # Limit the output vocabulary as well as checking the returned ID/claim pair.
+    schema = json.loads(json.dumps(refs.SCHEMA))
+    observations = schema["properties"]["observations"]
+    observations["maxItems"] = 1
+    for field in ("claim", "evidenceId"):
+        observations["items"]["properties"][field]["enum"] = sorted({r[field] for r in context["options"]})
     request = {"model":MODEL, "reasoning":{"effort":"none"}, "max_output_tokens":4000, "store":False,
-               "instructions":refs.INSTRUCTIONS, "input":json.dumps({"evidence":list(evidence.values())},ensure_ascii=False,separators=(",",":")),
-               "text":{"format":{"type":"json_schema","name":"bounded_observations","schema":refs.SCHEMA,"strict":True}}}
+               "instructions":GUIDANCE, "input":json.dumps(context,ensure_ascii=False,separators=(",",":"),allow_nan=False),
+               "text":{"format":{"type":"json_schema","name":"bounded_observations","schema":schema,"strict":True}}}
     if not live._consume_openai_budget(budget):return [], "not_requested"
     data = live._openai_request_json(request,key,live._env_int("OPENAI_DAILY_REPORT_TIMEOUT_SECONDS",live.OPENAI_DEFAULT_ANALYSIS_TIMEOUT_SECONDS),
                                      "evidence-selection",MODEL,attempt_limit=1)
     if data.get("status")!="completed" or data.get("model")!=MODEL:
         return [], "unavailable"
     raw = json.loads(live._extract_response_text(data))
-    if (not isinstance(raw,dict) or not isinstance(raw.get("observations"),list) or len(raw["observations"])>3
+    if (not isinstance(raw,dict) or set(raw)!={"observations"} or not isinstance(raw["observations"],list) or len(raw["observations"])>1
         or any(not isinstance(r,dict) or set(r)!={"evidenceId","claim"} or not all(isinstance(x,str) for x in r.values())
                for r in raw["observations"])):
         return [], "unavailable"
+    if not raw["observations"]:
+        return [], "abstained"
+    item, = raw["observations"]
+    option = next((c for c in context["options"] if c["evidenceId"] == item["evidenceId"]
+                   and c["claim"] == item["claim"]), None)
+    if option is None:
+        return [], "unavailable"
+    if item["claim"] == "opposite_directions":
+        # Local relation ID, not prose or model-supplied numbers. Both endpoints were
+        # matched against the full, fingerprint-bound ledger in _reading_options.
+        return [dict(relation=option["evidenceId"], claim=option["claim"])], "selected"
     # Identity and numerical checks use the very same full evidence as the default brief.
     ledger = {"state":brief["state"],"date":brief["day"],"rows":brief["rows"],"relations":brief["rows"],
               "sourceManifest":brief["sources"],"snapshotIdentity":{k:anchor["inputSnapshot"].get(k) for k in ("schemaVersion","createdAt")}}
     verified = relations.optional_interpretations(packet,raw,ledger)
     notes = [{"relation":r["relation"],"claim":r["claim"]} for r in verified if r["claim"] in ("published_closer","opposite_directions")]
-    return notes[:1], "selected" if notes else "abstained"
+    return notes[:1], "selected" if notes else "unavailable"
 
 
 def attach(public_dir, reports, key, budget, *, retained=()):
@@ -152,7 +218,8 @@ def attach(public_dir, reports, key, budget, *, retained=()):
             "advisoryStatus":status,"nodes":parser.nodes,**context}}
         result = outputs[locale]
         result["generator"] = {**report["generator"], "provider":"python", "model":None,
-            "scope":"deterministicBrief", "promptVersion":"v8-evidence-selection",
+            "scope":"deterministicBrief", "promptVersion":(anchor["generator"].get("promptVersion","v8-evidence-selection") if retained
+                                                          else "v8-curve-selection"),
             "advisory":{"provider":"openai", "model":MODEL, "status":status,
                         "attempted":None if status=="unavailable" else status in ("selected","abstained","failed")}}
         obsolete = relations.live.MESSAGES[locale]["fallback_note"]
