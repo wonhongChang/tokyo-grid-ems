@@ -2848,6 +2848,7 @@ def _write_forecast_snapshot(
     tracking_times: tuple | None = None,
     audit_forecaster=None,
     amedas_sun1h: dict | None = None,
+    actual_received_at: datetime | None = None,
 ) -> Path | None:
     snapshot_config = _forecast_snapshot_config(config)
     if not snapshot_config["enabled"] or not forecasts:
@@ -2985,6 +2986,13 @@ def _write_forecast_snapshot(
                                amedas_sun1h=amedas_sun1h)
         except Exception as exc:
             print(f"[WARN] Isolated forecast audit skipped: {type(exc).__name__}", file=sys.stderr)
+        if target_date == current_date and os.getenv("TGEMS_INNOVATION") == "1":
+            try:
+                from python.forecast import innovation
+                if innovation.record(out_dir, snapshot, config, h1_weather, tracking_times, actual_received_at):
+                    print("[Research] Independent receipt sealed")
+            except Exception as exc:
+                print(f"[WARN] Optional research receipt unavailable: {type(exc).__name__}", file=sys.stderr)
     _prune_forecast_snapshots(
         out_dir,
         current_date,
@@ -4188,6 +4196,7 @@ def _run_status_only(
         today_build.stages,
         today_build.metadata,
         subhour=subhour,
+        actual_received_at=received if received and date_iso == today.isoformat() else None,
         tracking_times=tracking_times,
         amedas_sun1h=amedas_sun1h,
         h1_weather=extended_with_actuals,

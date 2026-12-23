@@ -38,12 +38,30 @@ try {
         $files = (Join-Path $operations 'docker-compose.yml'),(Join-Path $release 'scripts/d1-local.compose.yml')
         if ($files | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) }) { throw 'Missing Compose file.' }
         $env:COMPOSE_FILE = $files -join [IO.Path]::PathSeparator
+        $env:TGEMS_INNOVATION = '0'
+        $secret = Join-Path $env:LOCALAPPDATA 'TokyoGridEMS/receipt.dpapi'
+        if ((Test-Path -LiteralPath $secret) -and !(Test-Path -LiteralPath (Join-Path $operations 'data/raw/.innovation.disabled'))) {
+            try {
+                $key = ConvertTo-SecureString (Get-Content -LiteralPath $secret -Raw)
+                $revision = (Get-Content -LiteralPath (Join-Path $release 'REVISION') -Raw).Trim()
+                if ($revision -notmatch '^[0-9a-f]{40}$') { throw 'Release identity missing' }
+                $env:TGEMS_INNOVATION_SHA = $revision
+                $env:TGEMS_INNOVATION_KEY = [System.Net.NetworkCredential]::new('', $key).Password
+                $env:TGEMS_INNOVATION = '1'
+            } catch {
+                Write-Warning 'Research key or revision missing; skipping optional receipts.'
+            }
+        }
     } catch {
         if ($CheckOnly) { throw }
         Write-Warning "D-1 overlay not selected: $_. Running the unmodified ETL."
     }
     if ($CheckOnly) {
         if (-not $env:D1_RELEASE_ROOT) { throw 'Release unavailable.' }
+        if ($env:TGEMS_INNOVATION -eq '1') {
+            & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "from python.forecast import innovation as i; assert i.recovery_check(); print('Independent receipt verified:',i.POLICY)"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
         & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "from python.forecast import business_calendar as c; print('calendar',c.LIB,c.load().version); assert c.LIB=='1.0.3'"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "from datetime import date; import os,yaml,jpholiday; from python.forecast import d1_component as d, hourly_next as h; from python.etl import run_batch as b; from python.eval.luna_brief import dashboard; from scripts.hourly_delivery import finalized_comparison, LEVEL; from python.forecast.hourly_level import load_level, IDENTITY; assert LEVEL==h.LEVEL_ID==IDENTITY; print('H1 level:',load_level()['model'],os.getenv('TGEMS_H1_LEVEL')); c=d.with_trial(yaml.safe_load(open('config.yaml'))); print('ETL selector:',hasattr(b,'_select_tomorrow_point'),'Enabled targets:',[t for t in d.APPROVED_TARGETS if d.requested(c,date.fromisoformat(t))]); assert hasattr(b,'_select_tomorrow_point'); assert h.load_model().num_feature()==12; print('SD-H1-P50 verified:',h.IDENTITY,'switch:',h.switch(os.environ),'report:',dashboard.VERSION)"
@@ -74,4 +92,7 @@ try {
     }
     & (Join-Path $release 'scripts/local_etl.ps1') -OperationsRoot $operations -Publish
     exit $LASTEXITCODE
-} finally { Pop-Location }
+} finally {
+    Remove-Item Env:TGEMS_INNOVATION_KEY -ErrorAction SilentlyContinue
+    Pop-Location
+}

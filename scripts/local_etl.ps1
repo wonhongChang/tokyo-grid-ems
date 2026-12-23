@@ -358,6 +358,17 @@ try {
         $restoreArgs = @("-3.14", (Join-Path $PSScriptRoot "restore_public_from_data_branch.py"), "--operations-root", $RepoRoot.Path)
         if ($Publish) { $restoreArgs += @("--receipt", $baseReceipt) }
         Invoke-Native -FilePath "py" -Arguments $restoreArgs
+        if ($Publish -and $env:TGEMS_INNOVATION -eq '1') {
+            try {
+                $restored = (Get-Content -LiteralPath $baseReceipt -Raw).Trim()
+                if ($restored -notmatch '^[a-f0-9]{40}$') { throw 'Missing base' }
+                $env:TGEMS_INNOVATION_BASE = & git show -s '--format=%H:%ct' $restored
+                if ($LASTEXITCODE -ne 0) { throw 'Unverified base' }
+            } catch {
+                $env:TGEMS_INNOVATION_BASE = ''
+                Write-Warning 'Optional research history unavailable.'
+            }
+        }
     }
 
     $historicalCheck = Test-HistoricalEtlNeeded
