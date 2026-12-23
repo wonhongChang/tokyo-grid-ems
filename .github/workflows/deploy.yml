@@ -24,6 +24,9 @@ concurrency:
   queue: max
   cancel-in-progress: false
 
+env:
+  TGEMS_REPORT_WEATHER: ${{ vars.TGEMS_REPORT_WEATHER }}
+
 jobs:
   reconcile:
     if: inputs.data_anchor != '' && !inputs.regular_only && vars.TGEMS_PAGES_RECOVERY == '1' && github.ref == 'refs/heads/main'

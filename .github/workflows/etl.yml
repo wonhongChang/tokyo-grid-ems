@@ -21,6 +21,9 @@ concurrency:
   queue: max
   cancel-in-progress: false
 
+env:
+  TGEMS_REPORT_WEATHER: ${{ vars.TGEMS_REPORT_WEATHER }}
+
 jobs:
   etl-and-deploy:
     outputs:
@@ -37,6 +40,7 @@ jobs:
       TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
       TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
+      TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && vars.TGEMS_INNOVATION != '0' && '1' || '0' }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
     environment:
       name: github-pages
@@ -54,11 +58,22 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
+      - name: Optional private receipt support
+        if: env.TGEMS_INNOVATION == '1'
+        continue-on-error: true
+        run: |
+          if (( $(TZ=Asia/Tokyo date +%Y%m%d) <= 20270228 )); then
+            pip install --only-binary=:all: --retries 0 --timeout 10 PyNaCl==1.6.2
+          else
+            echo "TGEMS_INNOVATION=0" >> "$GITHUB_ENV"
+          fi
+
       # ── Restore web/public from data branch ───────────────────────────────
       - name: Restore web/public from data branch
         run: |
           git fetch --no-tags --depth=1 origin +refs/heads/data:refs/remotes/origin/data
           echo "RESTORED_DATA_SHA=$(git rev-parse origin/data)" >> "$GITHUB_ENV"
+          echo "TGEMS_INNOVATION_BASE=$(git show -s --format=%H:%ct origin/data)" >> "$GITHUB_ENV"
           if git ls-remote --exit-code --heads origin data > /dev/null 2>&1; then
             git worktree add --detach /tmp/data-wt "$(git rev-parse origin/data)"
             python scripts/public_artifact_security.py restore /tmp/data-wt --worktree
@@ -148,6 +163,7 @@ jobs:
         if: steps.historical_etl.outputs.needed == 'true'
         run: python python/etl/run_batch.py
         env:
+          TGEMS_INNOVATION_KEY: ${{ env.TGEMS_INNOVATION == '1' && secrets.TGEMS_INNOVATION_KEY || '' }}
           TOKYO_GRID_EMS_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_DAILY_REPORT_MODEL: ${{ vars.OPENAI_DAILY_REPORT_MODEL }}
           OPENAI_DAILY_REPORT_LOCALIZATION_MODEL: ${{ vars.OPENAI_DAILY_REPORT_LOCALIZATION_MODEL }}
@@ -160,6 +176,7 @@ jobs:
       - name: Refresh intraday actuals, forecasts, and status
         run: python python/etl/run_batch.py --status-only
         env:
+          TGEMS_INNOVATION_KEY: ${{ env.TGEMS_INNOVATION == '1' && secrets.TGEMS_INNOVATION_KEY || '' }}
           TOKYO_GRID_EMS_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_DAILY_REPORT_MODEL: ${{ vars.OPENAI_DAILY_REPORT_MODEL }}
           OPENAI_DAILY_REPORT_LOCALIZATION_MODEL: ${{ vars.OPENAI_DAILY_REPORT_LOCALIZATION_MODEL }}

@@ -36,6 +36,9 @@ concurrency:
   queue: max
   cancel-in-progress: false
 
+env:
+  TGEMS_REPORT_WEATHER: ${{ vars.TGEMS_REPORT_WEATHER }}
+
 jobs:
   update-today:
     outputs:
@@ -52,6 +55,7 @@ jobs:
       TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
       TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
+      TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && vars.TGEMS_INNOVATION != '0' && '1' || '0' }}
       TGEMS_CRON: ${{ github.event.schedule }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
     environment:
@@ -69,11 +73,22 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
+      - name: Optional private receipt support
+        if: env.TGEMS_INNOVATION == '1'
+        continue-on-error: true
+        run: |
+          if (( $(TZ=Asia/Tokyo date +%Y%m%d) <= 20270228 )); then
+            pip install --only-binary=:all: --retries 0 --timeout 10 PyNaCl==1.6.2
+          else
+            echo "TGEMS_INNOVATION=0" >> "$GITHUB_ENV"
+          fi
+
       # ── Restore web/public from data branch ───────────────────────────────
       - name: Restore web/public from data branch
         run: |
           git fetch --no-tags --depth=1 origin +refs/heads/data:refs/remotes/origin/data
           echo "RESTORED_DATA_SHA=$(git rev-parse origin/data)" >> "$GITHUB_ENV"
+          echo "TGEMS_INNOVATION_BASE=$(git show -s --format=%H:%ct origin/data)" >> "$GITHUB_ENV"
           if git ls-remote --exit-code --heads origin data > /dev/null 2>&1; then
             git worktree add --detach /tmp/data-wt "$(git rev-parse origin/data)"
             python scripts/public_artifact_security.py restore /tmp/data-wt --worktree
@@ -92,6 +107,7 @@ jobs:
       - name: Update intraday actuals, forecasts, and status
         run: python python/etl/run_batch.py --status-only
         env:
+          TGEMS_INNOVATION_KEY: ${{ env.TGEMS_INNOVATION == '1' && secrets.TGEMS_INNOVATION_KEY || '' }}
           TOKYO_GRID_EMS_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_DAILY_REPORT_MODEL: ${{ vars.OPENAI_DAILY_REPORT_MODEL }}
           OPENAI_DAILY_REPORT_LOCALIZATION_MODEL: ${{ vars.OPENAI_DAILY_REPORT_LOCALIZATION_MODEL }}
@@ -260,6 +276,7 @@ jobs:
           sparse-checkout: |
             /ops/d0-shadow/
             /ops/forecast-audit/
+            /ops/d0-innovation-shadow/
             /actual/
             /.etl_state.json
           persist-credentials: false
@@ -294,6 +311,30 @@ jobs:
           name: forecast-audit-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/forecast-audit.json
           retention-days: 60
+      - name: Seal independent winter review (never serve or promote)
+        if: steps.shadow-history.outcome == 'success' && github.ref == 'refs/heads/main' && vars.TGEMS_INNOVATION != '0'
+        id: winter-review
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          TGEMS_INNOVATION_KEY: ${{ secrets.TGEMS_INNOVATION_KEY }}
+        run: |
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          if (( today >= 20261224 && today <= 20270307 )); then
+            env -u TGEMS_INNOVATION_KEY pip install --only-binary=:all: --retries 0 --timeout 10 PyNaCl==1.6.2
+            python -m scripts.innovation_monitor tracking-proof "$RUNNER_TEMP/review.sealed"
+            echo "sealed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v5
+        if: steps.winter-review.outputs.sealed == 'true'
+        continue-on-error: true
+        with:
+          name: winter-review-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/review.sealed
+          retention-days: 60
+      - name: Flag missing review
+        if: steps.winter-review.outcome == 'failure'
+        run: echo "::warning::Independent winter evidence could not be reviewed."
       - name: Flag incomplete evidence
         if: steps.shadow-history.outcome == 'failure' || steps.tracking-score.outcome == 'failure' || steps.forecast-score.outcome == 'failure'
         run: |
