@@ -3,6 +3,7 @@ services:
     environment:
       TOKYO_GRID_EMS_D1_WRITER: windows-etl
       TGEMS_H1_REGULAR: '1'
+      TGEMS_SUN1H: ${TGEMS_SUN1H-1}
       TGEMS_H1_LEVEL: ${TGEMS_H1_LEVEL-1}
       TGEMS_D0_REFIT: ${TGEMS_D0_REFIT-1}
       TGEMS_D0_WINTER: ${TGEMS_D0_WINTER-1}
@@ -24,6 +25,11 @@ services:
       - type: bind
         source: ${D1_RELEASE_ROOT:?missing release}/python/etl/fetch_today.py
         target: /app/python/etl/fetch_today.py
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${D1_RELEASE_ROOT:?missing release}/python/etl/fetch_weather.py
+        target: /app/python/etl/fetch_weather.py
         read_only: true
         bind: {create_host_path: false}
       - type: bind

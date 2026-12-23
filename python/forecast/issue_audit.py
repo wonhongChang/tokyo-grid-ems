@@ -103,7 +103,8 @@ def compare(rb, out, day, t, cfg, cache, model, calendar, ob, base, record, *, s
     return translated(base, values)
 
 
-def record(rb, out, native, snap, cfg, weather, times, forecaster=None, *, snapshot_path, clock=lambda:datetime.now(JST)):
+def record(rb, out, native, snap, cfg, weather, times, forecaster=None, *, snapshot_path,
+           amedas_sun1h=None, clock=lambda:datetime.now(JST)):
     day = date.fromisoformat(snap["targetDate"])
     t = moment(snap["generatedAt"])
     d0 = day == t.date()
@@ -139,6 +140,30 @@ def record(rb, out, native, snap, cfg, weather, times, forecaster=None, *, snaps
     try:
         if moment(cutoff)>t or (wx and moment(wx)>moment(cutoff)) or rows != snap["series"]:
             raise ValueError("inputs")
+        if d0 and wx and amedas_sun1h:
+            # Only evidence from this issue's weather fetch, never a later revision.
+            try:
+                limit = moment(wx)
+                samples = {}
+                for sample in amedas_sun1h["observations"]:
+                    end = moment(sample["endAt"])
+                    value = sample["value"]
+                    if (end.date() == day and not (end.minute or end.second or end.microsecond)
+                            and end <= moment(sample["receivedAt"]) <= limit
+                            and type(value) in (float, int) and 0 <= value <= 1
+                            and type(sample["quality"]) is int and sample["quality"] == 0):
+                        samples.setdefault(end, dict(endAt=end.isoformat(), value=value, quality=0,
+                                                     receivedAt=sample["receivedAt"]))
+                writer = os.getenv("TOKYO_GRID_EMS_D1_WRITER")
+                if writer not in {"github-intraday", "github-manual-etl", "windows-etl"}:
+                    writer = "unknown"
+                if amedas_sun1h.get("station") == "44132" and amedas_sun1h.get("unit") == "h":
+                    r["amedasSun1h"] = dict(station="44132", unit="h", writer=writer,
+                        rejectedHours=sorted({h for h in amedas_sun1h.get("rejectedHours", [])
+                                              if type(h) is int and 0 <= h <= limit.hour}),
+                        observations=list(samples.values()))
+            except (KeyError, TypeError, ValueError) as exc:
+                print(f"[Forecast audit] Optional sun1h skipped: {type(exc).__name__}")
         actual = rb._load_actual_series(out, t.date())
         ob = observed(actual, moment(cutoff))
         r["observations"] = {str(h):v for h,v in ob.items()}

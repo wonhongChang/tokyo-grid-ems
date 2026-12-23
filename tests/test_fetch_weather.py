@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import MagicMock, patch
 from zoneinfo import ZoneInfo
 
@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from python.etl.fetch_weather import (
+    _amedas_sun1h,
     _apply_forecast_humidity_fallbacks,
     _fetch_json,
     _parse_jma_amedas_point,
@@ -202,6 +203,45 @@ def test_fetch_jma_observed_temps_fetches_three_hour_blocks():
     assert len(result) == 2
     first_url = mock.call_args_list[0][0][0]
     assert first_url.endswith("/44132/20260518_00.json")
+
+
+@pytest.mark.parametrize("pair", [
+    None, [], [0.1], [0.1, 0, 1], [None, 0], [0.1, 1], [0.1, False], [False, 0],
+    [0.1, "0"], ["0.1", 0], [-0.1, 0], [1.1, 0], [float("nan"), 0], [float("inf"), 0],
+])
+def test_amedas_sun1h_rejects_invalid_windows_without_losing_temperature(pair):
+    data = {"20260518090000": {"temp": [24.6, 0], "sun1h": pair}}
+    at = datetime(2026, 5, 18, 10, 30, tzinfo=JST)
+    assert _amedas_sun1h(data, at.date(), 9, at) == []
+    assert _parse_jma_amedas_point(data).temp_c.tolist() == [24.6]
+
+
+def test_sun1h_uses_only_exact_hour_ends_in_received_block():
+    data = {
+        "20260518080000": {"sun1h": [0.8, 0]},
+        "20260518090000": {"sun1h": [0, 0]},
+        "20260518091000": {"sun1h": [0.8, 0]},
+        "20260518100000": {"sun1h": [1, 0]},
+        "20260518100001": {"sun1h": [1, 0]},
+        "20260518110000": {"sun1h": [1, 0]},
+    }
+    at = datetime(2026, 5, 18, 10, 30, tzinfo=JST)
+    assert _amedas_sun1h(data, at.date(), 9, at) == [
+        dict(endAt="2026-05-18T09:00:00+09:00", receivedAt=at.isoformat(), value=0, quality=0),
+        dict(endAt="2026-05-18T10:00:00+09:00", receivedAt=at.isoformat(), value=1, quality=0),
+    ]
+
+
+def test_sun1h_collection_failure_preserves_temperature_without_retry():
+    samples = []
+    with (
+        patch("python.etl.fetch_weather.urllib.request.urlopen",
+              side_effect=lambda *a, **kw: _MockHTTPResponse(_JMA_AMEDAS_POINT_RESPONSE)) as get,
+        patch("python.etl.fetch_weather._amedas_sun1h", side_effect=ValueError) as parse,
+    ):
+        observed = fetch_jma_observed_temps(date(2026, 5, 18), date(2026, 5, 18), sun1h=samples)
+    assert get.call_count == parse.call_count == 8 and not samples
+    pd.testing.assert_frame_equal(observed, _parse_jma_amedas_point(_JMA_AMEDAS_POINT_RESPONSE))
 
 
 # ---------------------------------------------------------------------------

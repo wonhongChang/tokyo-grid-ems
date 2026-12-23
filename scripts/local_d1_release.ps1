@@ -6,7 +6,7 @@ Push-Location $operations
 try {
     try {
         # Never overlay an independently changed forecasting implementation.
-        & git diff --quiet '4739dcd50c88234eeea18fdba0636e01bd38804d' -- python/etl/run_batch.py python/forecast
+        & git diff --quiet '4739dcd50c88234eeea18fdba0636e01bd38804d' -- python/etl/run_batch.py python/etl/fetch_weather.py python/forecast
         if ($LASTEXITCODE -ne 0) { throw 'Operational base changed; inspect release compatibility.' }
         $extras = & git ls-files --others --exclude-standard -- python/forecast
         if ($LASTEXITCODE -ne 0 -or $extras) { throw 'Unverified local forecast modules.' }
@@ -27,6 +27,7 @@ try {
             Write-Warning "Calendar sync unavailable; using pinned release calendar."
         }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-refit.disabled')) { $env:TGEMS_D0_REFIT = '0' }
+        if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.sun1h.disabled')) { $env:TGEMS_SUN1H = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-winter.disabled')) { $env:TGEMS_D0_WINTER = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-w.disabled')) { $env:TGEMS_D0_W = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.j10.disabled')) { $env:TGEMS_J10_MODE = 'off' }

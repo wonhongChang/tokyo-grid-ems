@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -40,14 +41,17 @@ _SOURCE_SEASONAL_MEAN = "SEASONAL_MEAN"
 _SOURCE_OPEN_METEO = "OPEN_METEO"
 
 
-def _fetch_json(url: str, params: dict) -> dict:
+def _fetch_json(url: str, params: dict, *, receipt: list[datetime] | None = None) -> dict:
     query = urllib.parse.urlencode(params)
     full_url = f"{url}?{query}" if query else url
     last_error: Exception | None = None
     for attempt in range(1, _MAX_RETRIES + 1):
         try:
             with urllib.request.urlopen(full_url, timeout=_TIMEOUT_SEC) as resp:
-                return json.loads(resp.read())
+                body = resp.read()
+                if receipt is not None:
+                    receipt[:] = [datetime.now(JST)]
+                return json.loads(body)
         except urllib.error.HTTPError as e:
             last_error = e
             if 400 <= e.code < 500 and e.code != 429:
@@ -344,10 +348,38 @@ def fetch_jma_official_forecast_temps(days: int = 3) -> pd.DataFrame:
     return _parse_jma_official_timeseries(_fetch_json(_JMA_OFFICIAL_TIMESERIES_URL, {}), days=days)
 
 
+def _amedas_sun1h(data: dict, day: date, hour: int, received: datetime,
+                  rejected: list[int] | None = None) -> list[dict]:
+    """Keep exact hourly sunshine windows, even when temperature is missing."""
+    rows = []
+    for h in range(hour, hour + 3):
+        end = datetime(day.year, day.month, day.day, h, tzinfo=JST)
+        if end > received:
+            break
+        point = data.get(end.strftime("%Y%m%d%H%M%S"))
+        pair = point.get("sun1h") if isinstance(point, dict) else None
+        if not isinstance(pair, list) or len(pair) != 2:
+            if pair is not None and rejected is not None:
+                rejected.append(h)
+            continue
+        value, quality = pair
+        if (type(quality) is not int or quality != 0 or type(value) not in (int, float)
+                or not 0 <= value <= 1):
+            if rejected is not None:
+                rejected.append(h)
+            continue
+        rows.append(dict(endAt=end.isoformat(), receivedAt=received.isoformat(timespec="seconds"),
+                         value=value, quality=quality))
+    return rows
+
+
 def fetch_jma_observed_temps(
     start: date,
     end: date,
     station: str = _JMA_TOKYO_AMEDAS_STATION,
+    *,
+    sun1h: list[dict] | None = None,
+    rejected: list[int] | None = None,
 ) -> pd.DataFrame:
     """Hourly observed temperature from JMA AMeDAS Tokyo station.
 
@@ -360,15 +392,23 @@ def fetch_jma_observed_temps(
         target_date = start + timedelta(days=day_offset)
         for hour in range(0, 24, 3):
             block = f"{target_date:%Y%m%d}_{hour:02d}"
+            receipt = []
             try:
                 payload = _fetch_json(
                     _JMA_AMEDAS_POINT_URL.format(station=station, block=block),
                     {},
+                    **({"receipt": receipt} if sun1h is not None else {}),
                 )
             except urllib.error.HTTPError as e:
                 if e.code == 404:
                     continue
                 raise
+            if sun1h is not None:
+                try:
+                    if receipt:
+                        sun1h.extend(_amedas_sun1h(payload, target_date, hour, receipt[0], rejected))
+                except Exception as exc:
+                    print(f"[WARN] Optional sun1h block skipped: {type(exc).__name__}", file=sys.stderr)
             frames.append(_parse_jma_amedas_point(payload))
 
     frames = [frame for frame in frames if not frame.empty]
@@ -569,8 +609,10 @@ def fetch_forecast_temps(days: int = 3) -> pd.DataFrame:
 
     observed = _empty_weather_frame()
     today = pd.Timestamp.now(tz=JST).date()
+    sun1h = [] if os.getenv("TGEMS_SUN1H", "1") != "0" else None
+    rejected = []
     try:
-        observed = fetch_jma_observed_temps(today, today)
+        observed = fetch_jma_observed_temps(today, today, sun1h=sun1h, rejected=rejected)
     except Exception as e:
         print(f"[WARN] JMA observed humidity fetch failed: {e}", file=sys.stderr)
 
@@ -582,7 +624,11 @@ def fetch_forecast_temps(days: int = 3) -> pd.DataFrame:
     except Exception as e:
         print(f"[WARN] Open-Meteo JMA humidity fallback fetch failed: {e}", file=sys.stderr)
 
-    return _apply_forecast_humidity_fallbacks(result, observed, fallback)
+    weather = _apply_forecast_humidity_fallbacks(result, observed, fallback)
+    if sun1h is not None:
+        weather.attrs["amedasSun1h"] = dict(station=_JMA_TOKYO_AMEDAS_STATION, unit="h",
+                                            observations=sun1h, rejectedHours=rejected)
+    return weather
 
 
 def enrich_cache_with_weather(cache: pd.DataFrame) -> pd.DataFrame:

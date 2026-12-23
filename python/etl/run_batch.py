@@ -2027,6 +2027,8 @@ def _extend_cache_with_forecast_weather(cache: pd.DataFrame, days: int = 3) -> p
     result = pd.concat([result[_CACHE_COLS], new_rows[_CACHE_COLS]], ignore_index=True)
     result = result.sort_values("ts").reset_index(drop=True)
     result.attrs["weatherResponseAt"] = weather_received
+    if "amedasSun1h" in weather.attrs:
+        result.attrs["amedasSun1h"] = weather.attrs["amedasSun1h"]
     return result
 
 
@@ -2845,6 +2847,7 @@ def _write_forecast_snapshot(
     published: dict | None = None,
     tracking_times: tuple | None = None,
     audit_forecaster=None,
+    amedas_sun1h: dict | None = None,
 ) -> Path | None:
     snapshot_config = _forecast_snapshot_config(config)
     if not snapshot_config["enabled"] or not forecasts:
@@ -2978,7 +2981,8 @@ def _write_forecast_snapshot(
         try:
             from python.forecast import issue_audit
             issue_audit.record(sys.modules[__name__], out_dir, forecast_json, snapshot, config,
-                               h1_weather, tracking_times, audit_forecaster, snapshot_path=snapshot_path)
+                               h1_weather, tracking_times, audit_forecaster, snapshot_path=snapshot_path,
+                               amedas_sun1h=amedas_sun1h)
         except Exception as exc:
             print(f"[WARN] Isolated forecast audit skipped: {type(exc).__name__}", file=sys.stderr)
     _prune_forecast_snapshots(
@@ -4112,6 +4116,7 @@ def _run_status_only(
     )
     forecast_weather_cache = _extend_cache_with_forecast_weather(observed_cache, days=3)
     weather_received = forecast_weather_cache.attrs.pop("weatherResponseAt", None)
+    amedas_sun1h = forecast_weather_cache.attrs.pop("amedasSun1h", None)
     extended_cache = _apply_weather_forecast_bias_correction(forecast_weather_cache, config)
 
     forecaster = _try_load_lgbm(out_dir)
@@ -4184,6 +4189,7 @@ def _run_status_only(
         today_build.metadata,
         subhour=subhour,
         tracking_times=tracking_times,
+        amedas_sun1h=amedas_sun1h,
         h1_weather=extended_with_actuals,
         published=today_payload,
     )
@@ -4383,6 +4389,7 @@ def main() -> None:
         observed_cache,
         days=3,
     )
+    amedas_sun1h = forecast_weather_cache.attrs.pop("amedasSun1h", None)
     extended_cache = _apply_weather_forecast_bias_correction(
         forecast_weather_cache,
         config,
@@ -4473,6 +4480,7 @@ def main() -> None:
         h1_weather=extended_with_actuals,
         published=today_payload,
         tracking_times=tracking_times,
+        amedas_sun1h=amedas_sun1h,
     )
     _write_forecast_snapshot(
         out_dir,

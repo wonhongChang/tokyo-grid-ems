@@ -213,6 +213,7 @@ def report(root, as_of):
     head, proofs, snapshots = evidence(root)
     ok = set(json.loads((root / ".etl_state.json").read_bytes())["okDates"])
     counts, actuals, receipts, coverage = Counter(), {}, {}, {}
+    sunlight = []
     groups, used = defaultdict(list), set()
     stop = min(as_of, LAST)
     if audit.START <= as_of+DAY <= audit.END:
@@ -241,6 +242,8 @@ def report(root, as_of):
                 raise ValueError("duplicate comparison")
             used.add(key)
             horizon = "D0" if t.date() == day else "D-1"
+            if horizon == "D0":
+                sunlight.append(r)
             status[horizon] += 1
             if "J10W" in r["curves"]:
                 status["served:J10W" if r["longServed"] else "shadow:J10W"] += 1
@@ -295,7 +298,13 @@ def report(root, as_of):
                            **summarize(rows, base, candidate)))
     if head != subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip():
         raise ValueError("checkout changed during audit")
+    try:
+        from scripts.sunlight_audit import summarize_sun
+        sun = summarize_sun(sunlight, as_of)
+    except Exception as exc:
+        sun = {"unavailable": type(exc).__name__}
     return dict(asOf=str(as_of), dataSha=head, origins=receipts, counts=dict(counts), coverage=coverage,
+                sunshine=sun,
                 captureFrom=ACTIVATION.isoformat(), beforeCapture=earlier, missingReceipts=missing,
                 confirmed=demand(actuals), scores=scores,
                 milestones=milestones(scores, actuals, as_of),
@@ -311,6 +320,7 @@ def main():
     result = report(args.data, args.as_of)
     args.output.write_text(json.dumps(result, allow_nan=False, separators=(",", ":")), encoding="utf8")
     print(result["dataSha"], result["counts"], "missing receipts:", len(result["missingReceipts"]))
+    print("AMeDAS sunshine:", result["sunshine"].get("summary", result["sunshine"].get("unavailable")))
     if result["missingReceipts"] or any(k.startswith(("missing:", "error:", "unproven", "invalid")) for k in result["counts"]):
         print("::warning::Incomplete issue evidence; inspect forecast audit artifact")
     for name, event in result["milestones"].items():

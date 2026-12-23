@@ -131,6 +131,95 @@ def test_signed_transition_metrics():
     assert ev.demand({})["entryDropMw"] is None
 
 
+@pytest.mark.parametrize("kind", ["intraday", "etl"])
+def test_regular_issue_records_sun1h_only_in_d0_audit(tmp_path, monkeypatch, kind):
+    import sys
+    import pandas as pd
+    from python.etl import fetch_today, fetch_weather as wx, run_batch as rb
+    from python.forecast import hourly_next
+    from tests.test_d0_winter import cache, DAY
+    from tests.test_fetch_weather import _MockHTTPResponse, _SAMPLE_RESPONSE
+    from tests.test_run_batch import _forecast_point_at
+
+    start = datetime.combine(DAY, datetime.min.time(), ev.JST)
+    monkeypatch.setenv("TOKYO_GRID_EMS_D1_WRITER", "windows-etl")
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return (start + timedelta(hours=10, minutes=15, seconds=len(urls))).astimezone(tz)
+
+    def get(url, timeout):
+        urls.append(url)
+        if "jmatile" in url:
+            times = [start, start + timedelta(days=2)]
+            return _MockHTTPResponse({"pointTimeSeries": {
+                "timeDefines": [{"dateTime": t.isoformat()} for t in times], "temperature": [10, 12]}})
+        if "amedas" in url:
+            return _MockHTTPResponse({
+                f"{DAY:%Y%m%d}080000": {"temp": [8, 0], **({"sun1h": [0, 0]} if capture else {})},
+                f"{DAY:%Y%m%d}090000": {"temp": [9, 0], **({"sun1h": [0.4, 0]} if capture else {})},
+            })
+        return _MockHTTPResponse(_SAMPLE_RESPONSE)
+
+    def build(model, frame, target, *args):
+        assert "amedasSun1h" not in frame.attrs
+        points = [_forecast_point_at(target, h, 31000.) for h in range(24)]
+        return rb.ForecastBuildResult(points, "lgbm_quantile_q50", {})
+
+    for mod in (wx, rb, ev.audit):
+        monkeypatch.setattr(mod, "datetime", Clock)
+    monkeypatch.setattr(pd.Timestamp, "now", lambda tz: pd.Timestamp(start))
+    monkeypatch.setattr(wx.urllib.request, "urlopen", get)
+    monkeypatch.setattr(fetch_today, "fetch_csv", lambda: "")
+    monkeypatch.setattr(rb, "discover_csv_files", lambda _: {DAY: tmp_path / "unused.csv"})
+    monkeypatch.setattr(rb, "_load_or_promote_lgbm", lambda *a, **kw: None)
+    monkeypatch.setattr(rb, "_build_forecast_pipeline", build)
+    for name in ("forecast_accuracy_report", "forecast_vintage_accuracy_report",
+                 "daily_operation_reports", "ai_daily_reports", "model_backtest_report",
+                 "operational_replay_report", "internal_daily_diagnostics"):
+        monkeypatch.setattr(rb, f"_write_{name}", lambda *a: None)
+    for key in ("TGEMS_H1_REGULAR", "TGEMS_D0_WINTER"):
+        monkeypatch.setenv(key, "1")
+    monkeypatch.setenv("TGEMS_J10_MODE", "live")
+    h1 = []
+    monkeypatch.setattr(hourly_next, "regular", lambda out, fc, snap, weather: h1.append((fc, snap, weather)))
+    runs = []
+    for capture, enabled in [(True, False), (False, True), (True, True)]:
+        monkeypatch.setenv("TGEMS_SUN1H", "1" if enabled else "0")
+        urls = []
+        out = tmp_path / f"{enabled}-{capture}"
+        rb.save_hourly_cache(out, cache().assign(apparent_temp_c=15., weather_source="AMEDAS_ACTUAL"))
+        save(out / ".etl_state.json", {"okDates": [str(DAY)]})
+        save(out / rb._LGBM_MODEL_METADATA_NAME, {"artifactSha256": ev.audit.refit.REFERENCE})
+        args = ["run_batch", "--input", str(tmp_path), "--out", str(out)]
+        monkeypatch.setattr(sys, "argv", args + (["--status-only"] if kind == "intraday" else []))
+        rb.main()
+        ledger, = (out / ev.audit.ROOT).glob("*/*.json")
+        rec = ev.shadow.read(ledger)["record"]
+        assert "input" not in rec["errors"]
+        evidence = rec.pop("amedasSun1h", None)
+        assert rec["snapshot"] == ev.shadow.digest(h1[-1][1])
+        assert h1[-1][1]["runType"] == kind
+        assert "amedasSun1h" not in h1[-1][2].attrs
+        assert "amedasSun1h" not in rb.load_hourly_cache(out).attrs
+        assert len(urls) == 10 and sum("amedas" in u for u in urls) == 8
+        runs.append((urls, rec, {p.relative_to(out): p.read_bytes()
+                                 for p in out.glob("forecast*/**/*.json")}))
+        if not enabled:
+            assert evidence is None
+        elif not capture:
+            assert evidence["observations"] == []
+    assert runs[0] == runs[1] == runs[2]
+    assert len(h1) == 3 and h1[0][:2] == h1[1][:2] == h1[2][:2]
+    for item in h1[1:]:
+        pd.testing.assert_frame_equal(h1[0][2], item[2])
+    assert evidence == dict(station="44132", unit="h", writer="windows-etl", rejectedHours=[], observations=[
+        dict(endAt=f"{DAY}T08:00:00+09:00", receivedAt=f"{DAY}T10:15:04+09:00", value=0, quality=0),
+        dict(endAt=f"{DAY}T09:00:00+09:00", receivedAt=f"{DAY}T10:15:05+09:00", value=0.4, quality=0),
+    ])
+
+
 def test_native_calendar_writer_to_git_scores(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
@@ -164,14 +253,22 @@ def test_native_calendar_writer_to_git_scores(tmp_path, monkeypatch):
         native = dict(series=rows, model=model, servingPolicyFingerprint=ev.audit.refit.POLICY)
         path = tmp_path / "forecast_snapshots" / str(day) / (rb._snapshot_filename(stamp)+".json")
         save(path, snap)
+        good = dict(endAt=zero.isoformat(), receivedAt=stamp, value=0, quality=0)
+        late = dict(good, endAt=(zero+timedelta(hours=1)).isoformat(),
+                    receivedAt=(t+timedelta(seconds=1)).isoformat())
+        sun = dict(station="44132", unit="h", observations=[good, late, good])
         def record():
             return ev.audit.record(rb, tmp_path, native, snap, CONFIG, frame, (stamp, stamp), mock,
-                                   snapshot_path=path, clock=lambda:t+timedelta(seconds=5))
+                                   snapshot_path=path, amedas_sun1h=sun, clock=lambda:t+timedelta(seconds=5))
         issue_path = record()
         assert record() == issue_path
         rec = ev.shadow.read(issue_path)["record"]
         assert set(rec["errors"]) <= {"J10W"}, rec["errors"]
         assert rec["curves"]["official"] == rec["curves"]["auto"] == rows
+        if before:
+            assert "amedasSun1h" not in rec
+        else:
+            assert rec["amedasSun1h"]["observations"] == [good]
         assert len(rec["curves"]["NYA"]) == len(rec["curves"]["NYB"]) == 24
         if not before:
             assert rec["curves"]["exception"] != rec["curves"]["fullClosure"]
