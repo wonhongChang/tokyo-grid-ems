@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0.0",
+  "timezone": "Asia/Tokyo",
+  "generatedAt": "2026-12-25T00:17:20+09:00",
+  "date": "2026-12-24",
+  "availability": "ok",
+  "model": {
+    "name": "lgbm_quantile_q50_intraday_residual",
+    "family": "lgbm_quantile_q50"
+  },
+  "summary": {
+    "comparableHours": 23,
+    "modelMaeMw": 492.8,
+    "tepcoMaeMw": 431.3,
+    "modelWapePct": 1.43,
+    "tepcoWapePct": 1.25,
+    "modelRmseMw": 571.2,
+    "tepcoRmseMw": 537.7,
+    "modelMaxErrorMw": 1046.1,
+    "tepcoMaxErrorMw": 1150.0,
+    "modelMaxErrorHour": 2,
+    "tepcoMaxErrorHour": 7,
+    "maeGapMw": 61.5,
+    "wapeGapPct": 0.18,
+    "verdict": "close",
+    "modelWins": 8,
+    "tepcoWins": 15,
+    "ties": 0,
+    "modelAdvantageHours": 8,
+    "tepcoAdvantageHours": 15,
+    "equalHours": 0,
+    "modelAdvantageRate": 0.348
+  },
+  "peak": {
+    "actual": {
+      "hour": 9,
+      "actualMw": 40420.0
+    },
+    "model": {
+      "hour": 9,
+      "forecastMw": 41386.2,
+      "errorAtActualPeakMw": 966.2,
+      "timeErrorHours": 0
+    },
+    "tepco": {
+      "hour": 9,
+      "forecastMw": 41170.0,
+      "errorAtActualPeakMw": 750.0,
+      "timeErrorHours": 0
+    }
+  },
+  "timeBands": [
+    {
+      "code": "overnight",
+      "label": "00-05",
+      "hours": 6,
+      "modelMaeMw": 512.5,
+      "tepcoMaeMw": 326.7,
+      "modelBiasMw": -408.9,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "morning_ramp",
+      "label": "06-10",
+      "hours": 5,
+      "modelMaeMw": 796.8,
+      "tepcoMaeMw": 910.0,
+      "modelBiasMw": 796.8,
+      "verdict": "model_better"
+    },
+    {
+      "code": "daytime",
+      "label": "11-15",
+      "hours": 5,
+      "modelMaeMw": 345.5,
+      "tepcoMaeMw": 188.0,
+      "modelBiasMw": 345.5,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "late_afternoon",
+      "label": "16-18",
+      "hours": 3,
+      "modelMaeMw": 267.2,
+      "tepcoMaeMw": 430.0,
+      "modelBiasMw": 187.6,
+      "verdict": "model_better"
+    },
+    {
+      "code": "evening",
+      "label": "19-23",
+      "hours": 4,
+      "modelMaeMw": 436.8,
+      "tepcoMaeMw": 295.0,
+      "modelBiasMw": 133.3,
+      "verdict": "tepco_better"
+    }
+  ],
+  "shape": {
+    "transitionHours": 22,
+    "modelDeltaMaeMw": 339.8,
+    "tepcoDeltaMaeMw": 215.0,
+    "maxActualRiseMw": 3380.0,
+    "maxActualDropMw": -1940.0,
+    "maxModelRiseMw": 4012.0,
+    "maxModelDropMw": -2343.8,
+    "largestDeltaMiss": {
+      "fromHour": 21,
+      "toHour": 22,
+      "actualDeltaMw": -1390.0,
+      "modelDeltaMw": -2343.8,
+      "tepcoDeltaMw": -1650.0,
+      "modelDeltaErrorMw": -953.8,
+      "tepcoDeltaErrorMw": -260.0,
+      "modelAbsDeltaErrorMw": 953.8,
+      "tepcoAbsDeltaErrorMw": 260.0
+    },
+    "largeShapeBreaks": []
+  },
+  "topMisses": [
+    {
+      "hour": 2,
+      "actualMw": 28800.0,
+      "modelForecastMw": 27753.9,
+      "tepcoForecastMw": 28700.0,
+      "modelErrorMw": -1046.1,
+      "tepcoErrorMw": -100.0,
+      "modelAbsErrorMw": 1046.1,
+      "tepcoAbsErrorMw": 100.0
+    },
+    {
+      "hour": 9,
+      "actualMw": 40420.0,
+      "modelForecastMw": 41386.2,
+      "tepcoForecastMw": 41170.0,
+      "modelErrorMw": 966.2,
+      "tepcoErrorMw": 750.0,
+      "modelAbsErrorMw": 966.2,
+      "tepcoAbsErrorMw": 750.0
+    },
+    {
+      "hour": 7,
+      "actualMw": 37090.0,
+      "modelForecastMw": 38045.5,
+      "tepcoForecastMw": 38240.0,
+      "modelErrorMw": 955.5,
+      "tepcoErrorMw": 1150.0,
+      "modelAbsErrorMw": 955.5,
+      "tepcoAbsErrorMw": 1150.0
+    }
+  ],
+  "insights": [
+    {
+      "code": "morning_ramp_overestimated",
+      "severity": "info",
+      "title": "Morning demand was lower than the model expected.",
+      "evidence": {
+        "band": "06-10",
+        "modelBiasMw": 796.8
+      }
+    },
+    {
+      "code": "peak_level_overestimated",
+      "severity": "info",
+      "title": "The actual peak level was lower than the model expected.",
+      "evidence": {
+        "errorAtActualPeakMw": 966.2
+      }
+    }
+  ]
+}
