@@ -59,7 +59,7 @@ The status bar separates the **public data update time** from the **last day wit
 | Additional update trial | Checks are scheduled for 02:20, 04:20, 14:20, 16:20, 18:20, 20:20 and 22:20 JST. The preview automatically matches the model behind the latest published same-day forecast and runs it only if demand readings or weather inputs change. It does not update the public chart. |
 | Deployment recovery | If Pages fails after a successful data push, automatic recovery checks the latest eligible revision and redeploys without recomputing forecasts. |
 | Daily reports | Python computes the metrics and verdict and writes the reports in three languages. The dashboard explains the main misses using archived hourly values. |
-| Independent evaluation | The Review Bundle organizes issue-time evidence. Replay reconstructs past runs, while isolated shadow evaluation tests alternatives without changing published forecasts. |
+| Independent evaluation | Replay reconstructs past forecasts from the inputs available at the time. Shadow evaluation records alternatives as forecasts are issued. For example, it tests whether solar irradiance forecasts help predict morning demand without changing the public forecast. |
 | Observability | A separate read-only process checks data and Pages freshness and finalized forecast quality. OpenTelemetry feeds local Grafana dashboards independently of forecast execution. |
 
 ---
@@ -216,6 +216,7 @@ Backtest, replay, and promotion artifacts are documented in the [model operation
 | 2026-12-21 | Deployed a winter model for same-day forecasts and kept the retrained standard model for comparison and rollback. |
 | 2026-12-22 | Introduced a conditional J10+W rollout with T+W as the year-end fallback and added a read-only calendar. |
 | 2026-12-23 | The Ops Report now distinguishes level errors from missed changes in demand and shows weather observations, 7- and 30-day comparisons and the effect of forecast updates. |
+| 2026-12-25 – 26 | Set up a morning trial of solar irradiance forecasts and added [checks for missing shadow records](docs/operations/winter-release.md) (Korean), even when publication succeeds. |
 
 [Model improvement archive](docs/en/model-improvements/README.md) · [Model review archive](docs/en/model-reviews/README.md)
 
