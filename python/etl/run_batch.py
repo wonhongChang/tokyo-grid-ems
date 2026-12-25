@@ -4087,8 +4087,10 @@ def _run_status_only(
         if date_iso and series:
             write_actual_json(date_iso, series, out_dir)
             received = fetched_at
-    except SystemExit:
-        pass  # fetch_csv calls sys.exit on HTTP error — treat as soft failure
+    except SystemExit as exc:
+        if exc.code != 1:
+            raise
+        print("[WARN] No fresh TEPCO receipt; keeping prior actuals, not a new observation.", file=sys.stderr)
     except Exception as e:
         print(f"[WARN] Intraday fetch failed: {e}", file=sys.stderr)
 
@@ -4104,6 +4106,11 @@ def _run_status_only(
 
     today    = datetime.now(tz=JST).date()
     tomorrow = today + timedelta(days=1)
+
+    if received is None:
+        last_hour = max(_load_observed_actual_hours(out_dir, today), default=None)
+        last = "unknown" if last_hour is None else f"{today}T{last_hour:02d}:00+09:00"
+        print(f"[STATUS] TEPCO degraded; last_observed_hour_start={last}", file=sys.stderr)
 
     _finalize_previous_actual_json_fallbacks(out_dir, today)
 

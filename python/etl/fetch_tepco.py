@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import io
 import sys
-import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -31,16 +30,11 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 _RAW_DIR = _REPO_ROOT / "data" / "raw"
 _HTTP_TIMEOUT_SECONDS = 30
 _FETCH_ATTEMPTS = 3
-_RETRYABLE_HTTP_CODES = {403, 408, 425, 429, 500, 502, 503, 504}
+_RETRYABLE_HTTP_CODES = {408, 500, 502, 503, 504}
 _REQUEST_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/125.0 Safari/537.36"
-    ),
+    "User-Agent": "TokyoGridEMS/1.0 (+https://github.com/wonhongChang/tokyo-grid-ems)",
     "Accept": "application/zip,application/octet-stream,*/*",
     "Accept-Language": "ja,en-US;q=0.9,en;q=0.8",
-    "Referer": "https://www.tepco.co.jp/forecast/",
 }
 
 
@@ -49,97 +43,35 @@ def _zip_url(yyyymm: str) -> str:
 
 
 def _open_with_retry(url: str):
-    last_error: Exception | None = None
+    req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
     for attempt in range(1, _FETCH_ATTEMPTS + 1):
         try:
-            req = urllib.request.Request(url, headers=_REQUEST_HEADERS)
             return urllib.request.urlopen(req, timeout=_HTTP_TIMEOUT_SECONDS)
         except urllib.error.HTTPError as e:
-            last_error = e
-            if e.code not in _RETRYABLE_HTTP_CODES or attempt >= _FETCH_ATTEMPTS:
+            # Do not switch clients or retry on refusal. A server-specified delay
+            # defers to a later scheduled run, not our short backoff.
+            deferred = (e.headers or {}).get("Retry-After") is not None
+            if deferred or e.code not in _RETRYABLE_HTTP_CODES or attempt == _FETCH_ATTEMPTS:
+                if e.code != 404:
+                    print(f"[FETCH] TEPCO HTTP {e.code} attempts={attempt} "
+                          f"retry_after_present={deferred} no further request", file=sys.stderr)
+                e.close()
                 raise
-            wait_seconds = 2 ** (attempt - 1)
-            print(
-                f"[WARN] TEPCO fetch HTTP {e.code} "
-                f"(attempt {attempt}/{_FETCH_ATTEMPTS}); retrying in {wait_seconds}s",
-                file=sys.stderr,
-            )
-            time.sleep(wait_seconds)
-        except (urllib.error.URLError, TimeoutError, OSError) as e:
-            last_error = e
-            if attempt >= _FETCH_ATTEMPTS:
+            reason = f"HTTP {e.code}"
+            e.close()
+        except OSError as e:
+            if attempt == _FETCH_ATTEMPTS:
                 raise
-            wait_seconds = 2 ** (attempt - 1)
-            print(
-                f"[WARN] TEPCO fetch failed "
-                f"(attempt {attempt}/{_FETCH_ATTEMPTS}): {e}; retrying in {wait_seconds}s",
-                file=sys.stderr,
-            )
-            time.sleep(wait_seconds)
-    if last_error is not None:
-        raise last_error
-    raise RuntimeError("TEPCO fetch failed without an exception")
-
-
-def _download_with_curl(url: str) -> bytes:
-    """Fallback downloader for environments where urllib is blocked by the edge."""
-    cmd = [
-        "curl",
-        "--fail",
-        "--location",
-        "--silent",
-        "--show-error",
-        "--retry",
-        "3",
-        "--retry-delay",
-        "2",
-        "--max-time",
-        str(_HTTP_TIMEOUT_SECONDS),
-    ]
-    for key, value in _REQUEST_HEADERS.items():
-        cmd.extend(["-H", f"{key}: {value}"])
-    cmd.append(url)
-
-    completed = subprocess.run(
-        cmd,
-        check=True,
-        capture_output=True,
-    )
-    return completed.stdout
+            reason = type(e).__name__
+        wait_seconds = 2 ** (attempt - 1)
+        print(f"[WARN] TEPCO fetch {reason} (attempt {attempt}/{_FETCH_ATTEMPTS}); "
+              f"retrying in {wait_seconds}s", file=sys.stderr)
+        time.sleep(wait_seconds)
 
 
 def _download_zip_bytes(url: str) -> bytes:
-    try:
-        with _open_with_retry(url) as resp:
-            return resp.read()
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            raise
-        if e.code in _RETRYABLE_HTTP_CODES:
-            print(
-                f"[WARN] TEPCO urllib fetch ended with HTTP {e.code}; "
-                "trying curl fallback",
-                file=sys.stderr,
-            )
-            try:
-                return _download_with_curl(url)
-            except (FileNotFoundError, subprocess.CalledProcessError) as curl_error:
-                raise RuntimeError(
-                    f"TEPCO ZIP fetch failed after urllib and curl fallback "
-                    f"(last HTTP {e.code})"
-                ) from curl_error
-        raise
-    except (urllib.error.URLError, TimeoutError, OSError) as e:
-        print(
-            f"[WARN] TEPCO urllib fetch failed ({e}); trying curl fallback",
-            file=sys.stderr,
-        )
-        try:
-            return _download_with_curl(url)
-        except (FileNotFoundError, subprocess.CalledProcessError) as curl_error:
-            raise RuntimeError(
-                "TEPCO ZIP fetch failed after urllib and curl fallback"
-            ) from curl_error
+    with _open_with_retry(url) as resp:
+        return resp.read()
 
 
 def _recent_csv_names(today: date, days: int) -> set[str]:

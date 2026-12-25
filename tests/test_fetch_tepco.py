@@ -40,7 +40,7 @@ def _zip_bytes() -> bytes:
     return buffer.getvalue()
 
 
-def test_open_with_retry_uses_browser_headers(monkeypatch):
+def test_open_with_retry_identifies_client(monkeypatch):
     requests = []
 
     def fake_urlopen(request, timeout):
@@ -54,14 +54,13 @@ def test_open_with_retry_uses_browser_headers(monkeypatch):
 
     request, timeout = requests[0]
     assert timeout == fetch_tepco._HTTP_TIMEOUT_SECONDS
-    assert "Mozilla/5.0" in request.headers["User-agent"]
-    assert request.headers["Referer"] == "https://www.tepco.co.jp/forecast/"
+    assert "TokyoGridEMS" in request.headers["User-agent"]
 
 
 def test_open_with_retry_retries_transient_http(monkeypatch):
     calls = []
     responses = [
-        _http_error(403),
+        _http_error(502),
         _MockResponse(b"zip"),
     ]
 
@@ -81,31 +80,40 @@ def test_open_with_retry_retries_transient_http(monkeypatch):
     assert len(calls) == 2
 
 
-def test_fetch_month_uses_curl_fallback_after_forbidden(monkeypatch, tmp_path):
-    def fake_open_with_retry(url):
-        raise _http_error(403)
+@pytest.mark.parametrize(("status", "headers"), [
+    (403, {}), (429, {}), (503, {"Retry-After": "60"}), (502, {"Retry-After": "invalid"}),
+])
+def test_archive_stops_on_denial_or_server_deferral(monkeypatch, tmp_path, status, headers):
+    calls = []
 
-    monkeypatch.setattr(fetch_tepco, "_open_with_retry", fake_open_with_retry)
-    monkeypatch.setattr(fetch_tepco, "_download_with_curl", lambda url: _zip_bytes())
+    def deny(*args, **kwargs):
+        calls.append(1)
+        raise urllib.error.HTTPError("https://example.test/month.zip", status, "error", headers, None)
 
-    assert fetch_tepco.fetch_month("202605", tmp_path) == (1, 0)
-    assert (
-        tmp_path / "2026" / "202605_power_usage" / "20260525_power_usage.csv"
-    ).exists()
-
-
-def test_fetch_month_fails_after_forbidden_when_curl_fails(monkeypatch, tmp_path):
-    def fake_open_with_retry(url):
-        raise _http_error(403)
-
-    def fake_download_with_curl(url):
-        raise FileNotFoundError("curl")
-
-    monkeypatch.setattr(fetch_tepco, "_open_with_retry", fake_open_with_retry)
-    monkeypatch.setattr(fetch_tepco, "_download_with_curl", fake_download_with_curl)
-
-    with pytest.raises(RuntimeError):
+    monkeypatch.setattr(fetch_tepco.urllib.request, "urlopen", deny)
+    monkeypatch.setattr(fetch_tepco.time, "sleep", lambda s: pytest.fail("unexpected retry"))
+    with pytest.raises(urllib.error.HTTPError) as caught:
         fetch_tepco.fetch_month("202605", tmp_path)
+    assert caught.value.code == status
+    assert calls == [1]
+    assert not list(tmp_path.glob("**/*.csv"))
+
+
+@pytest.mark.parametrize("failure", [_http_error(503), TimeoutError(), urllib.error.URLError("down")])
+def test_archive_transient_failure_has_one_budget(monkeypatch, tmp_path, failure):
+    sleeps = []
+    calls = []
+
+    def fail(*args, **kwargs):
+        calls.append(1)
+        raise failure
+
+    monkeypatch.setattr(fetch_tepco.urllib.request, "urlopen", fail)
+    monkeypatch.setattr(fetch_tepco.time, "sleep", sleeps.append)
+    with pytest.raises(type(failure)):
+        fetch_tepco.fetch_month("202605", tmp_path)
+    assert len(calls) == 3
+    assert sleeps == [1, 2]
 
 
 def test_fetch_month_still_skips_not_found(monkeypatch, tmp_path):

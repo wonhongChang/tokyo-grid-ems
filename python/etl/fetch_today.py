@@ -4,7 +4,7 @@ Fetch TEPCO juyo-d1-j.csv (today's intraday data) and write
 web/public/actual/YYYY-MM-DD.json with today's hourly rows.
 
 URL: https://www.tepco.co.jp/forecast/html/images/juyo-d1-j.csv
-Updated roughly every 30 minutes throughout the day.
+The same response contains hourly values and a separate five-minute section.
 
 Hours whose actual value is not published yet are kept with actualMw=null.
 At the final 23:00 hour, the late-day workflow has no later same-day retry,
@@ -19,30 +19,77 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
+import os
 import sys
 import unicodedata
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _JUYO_URL = "https://www.tepco.co.jp/forecast/html/images/juyo-d1-j.csv"
 _HOURLY_HEADER_PREFIX = "DATE,TIME,"
+_MAX_BYTES = 512 * 1024
 
 JST = ZoneInfo("Asia/Tokyo")
 OBSERVED_ACTUAL_SOURCE = "observed"
 TEPCO_FORECAST_FALLBACK_SOURCE = "tepco_forecast_fallback"
 
 
-def fetch_csv() -> str:
+def _retry_hint(headers) -> str:
+    value = (headers or {}).get("Retry-After")
+    if value is None:
+        return "none"
+    if value.isascii() and value.isdecimal() and len(value) <= 10:
+        return f"{int(value)}s"
     try:
-        with urllib.request.urlopen(_JUYO_URL, timeout=15) as r:
-            return r.read().decode("shift-jis")
+        return parsedate_to_datetime(value).isoformat()
+    except (TypeError, ValueError, OverflowError):
+        return "invalid"
+
+
+def _check_response(text: str, received: datetime) -> None:
+    # A mirror may return HTML, yesterday's file or a truncated CSV with HTTP 200.
+    day, rows = parse_hourly(text, now=received, strict=True)
+    start = received.replace(hour=0, minute=0, second=0, microsecond=0)
+    if day != str(start.date()) or len(rows) != 24:
+        raise ValueError("unexpected date or incomplete hourly section")
+    for h, row in enumerate(rows):
+        if row["ts"] != (start + timedelta(hours=h)).isoformat():
+            raise ValueError("unexpected hourly timestamp")
+
+
+def fetch_csv() -> str:
+    """One request per attempt. Never replay a stale response as a new receipt."""
+    req = urllib.request.Request(_JUYO_URL, headers={
+        "User-Agent": "TokyoGridEMS/1.0 (+https://github.com/wonhongChang/tokyo-grid-ems)",
+        "Accept": "text/csv,text/plain,application/octet-stream",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = r.read(_MAX_BYTES + 1)
+            if r.status != 200 or len(data) > _MAX_BYTES:
+                raise ValueError("unexpected response")
+            text = data.decode("shift-jis")
+            received = datetime.now(JST)
+            _check_response(text, received)
+            return text
     except urllib.error.HTTPError as e:
-        print(f"[TODAY] HTTP {e.code} fetching {_JUYO_URL}", file=sys.stderr)
-        sys.exit(1)
+        with e:
+            reason = f"HTTP {e.code} fetching {_JUYO_URL} retry_after={_retry_hint(e.headers)}"
+    except (OSError, HTTPException) as e:
+        reason = f"transport={type(e).__name__}"
+    except (ValueError, csv.Error, OverflowError):
+        reason = "invalid_or_stale_csv"
+    prefix = "::warning::" if os.getenv("GITHUB_ACTIONS") == "true" else ""
+    print(f"{prefix}[TODAY] {reason} checked_at={datetime.now(JST).isoformat()} "
+          "attempts=1 fresh_receipt=false", file=sys.stderr)
+    raise SystemExit(1)
 
 
 def subhour_observation(text: str, received: datetime, issued: datetime) -> dict | None:
@@ -111,7 +158,9 @@ def _use_final_hour_forecast_fallback(
     return ts.hour == 23 and timedelta(minutes=30) <= age <= timedelta(hours=2)
 
 
-def parse_hourly(text: str, now: datetime | None = None) -> tuple[str | None, list[dict]]:
+def parse_hourly(
+    text: str, now: datetime | None = None, *, strict: bool = False
+) -> tuple[str | None, list[dict]]:
     """
     Find the first DATE,TIME hourly block and return (date_iso, series).
 
@@ -157,6 +206,10 @@ def parse_hourly(text: str, now: datetime | None = None) -> tuple[str | None, li
         tepco_fc_mankw = _to_float(forecast_str)
         usage_pct = _to_float(pct_str)
         supply_mankw = _to_float(supply_str)
+        if strict:
+            for field, value in zip(parts[2:6], (actual_mankw, tepco_fc_mankw, usage_pct, supply_mankw)):
+                if field.strip() and (value is None or not math.isfinite(value * 10) or value < 0):
+                    raise ValueError("invalid hourly field")
 
         actual_mw = None
         actual_source = None
