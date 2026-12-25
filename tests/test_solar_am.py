@@ -153,18 +153,53 @@ def test_archive_binds_file_to_exact_run_and_checksum():
 
 
 def test_workflow_observation_is_read_only_and_has_no_scheduler():
+    from scripts.solar_release_origin import PUBLISHERS
+
     root = Path(".github/workflows")
     text = (root/"solar-am.yml").read_text(encoding="utf8")
     wf = yaml.safe_load(text)
-    assert set(wf[True]) == {"workflow_call"}
-    assert "secrets." not in json.dumps(wf) and wf["permissions"] == {"actions": "read", "contents": "read"}
+    assert set(wf[True]) == {"workflow_run"}
+    trigger = wf[True]["workflow_run"]
+    assert trigger["branches"] == ["main"] and trigger["types"] == ["completed"]
+    assert set(trigger["workflows"]) == set(PUBLISHERS) | {"Same-day gap preview"}
+    assert "secrets." not in json.dumps(wf)
+    assert wf["permissions"] == {"actions": "read", "contents": "read", "statuses": "read"}
+    assert "concurrency" not in wf and set(wf["jobs"]) == {"observe"}
+    condition = wf["jobs"]["observe"]["if"]
+    for field in ("head_sha == github.sha", "head_repository.id == github.event.repository.id",
+                  "conclusion == 'success'", "TGEMS_SOLAR_AM_SHADOW == '1'", "run_attempt == 1"):
+        assert field in condition
     assert wf["jobs"]["observe"]["continue-on-error"] is True
+    assert text.count("steps.origin.outputs.sha") == 2 and "ref: data" in text
     for step in wf["jobs"]["observe"]["steps"]:
         if "checkout@" in step.get("uses", ""):
             assert step["with"]["persist-credentials"] is False
-    for workflow in ("deploy", "intraday", "etl", "sameday-gaps"):
-        jobs = yaml.safe_load((root/(workflow+".yml")).read_bytes())["jobs"]
-        job, = (j for j in jobs.values() if j.get("uses", "").endswith("solar-am.yml"))
-        assert "secrets" not in job and job["permissions"] == {"actions":"read", "contents":"read"}
-        assert "vars.TGEMS_SOLAR_AM_SHADOW == '1'" in job["if"]
-        assert "solar-" not in str([j.get("needs") for j in jobs.values()])
+    for name, path in {**PUBLISHERS, "Same-day gap preview": str(root/"sameday-gaps.yml")}.items():
+        publisher = yaml.safe_load(Path(path).read_bytes())
+        assert publisher["name"] == name
+        assert "solar-am" not in str(publisher) and "TGEMS_SOLAR_AM_SHADOW" not in str(publisher)
+
+
+def test_completed_run_is_bound_to_the_right_data_and_code():
+    from scripts.solar_release_origin import resolve
+
+    run = dict(head_sha=SHA, head_branch="main", repository={"id": 5}, head_repository={"id": 5},
+               event="workflow_dispatch", run_attempt=1, conclusion="success", name="Deploy Only",
+               path=".github/workflows/deploy.yml", id=71)
+    old, tip = "a"*40, "b"*40
+    status = dict(context="tgems/pages-release", state="success", description="code:"+SHA,
+                  target_url="https://github.com/org/repo/actions/runs/71")
+    entries = {"commits?sha=data&per_page=3": [{"sha": tip}, {"sha": old}],
+               "commits/"+tip+"/statuses": [dict(status, target_url=status["target_url"]+"1")],
+               "commits/"+old+"/statuses": [status]}
+    assert resolve(run, "org/repo", 5, SHA, entries.__getitem__) == old
+    for bad in (dict(run, head_branch="other"), dict(run, head_repository={"id": 6}),
+                dict(run, head_sha=tip), dict(run, conclusion="failure"), dict(run, run_attempt=2),
+                dict(run, path=".github/workflows/etl.yml"), dict(run, event="pull_request")):
+        with pytest.raises(ValueError, match="untrusted"):
+            resolve(bad, "org/repo", 5, SHA, lambda _: pytest.fail("contacted the API"))
+    for bad in ([], [dict(status, state="failure")], [dict(status, description="code:"+tip)],
+                [dict(status, context="unrelated")], [dict(status, sha=tip)]):
+        entries["commits/"+old+"/statuses"] = bad
+        with pytest.raises(ValueError, match="no matching"):
+            resolve(run, "org/repo", 5, SHA, entries.__getitem__)

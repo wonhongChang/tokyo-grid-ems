@@ -1,28 +1,37 @@
 name: Solar AM evidence
-# Reusable only. No schedule, data write permission or deployment secrets.
+# Observe completed main runs without holding the publisher's pages lock.
 on:
-  workflow_call:
-    inputs:
-      task:
-        type: string
-        required: true
-      origin:
-        type: string
-        default: ''
+  workflow_run:
+    workflows: [Deploy Only, Intraday Update, Manual ETL + Deploy, Same-day gap preview]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
   actions: read
+  statuses: read
 
 jobs:
   observe:
-    if: github.ref == 'refs/heads/main' && vars.TGEMS_SOLAR_AM_SHADOW == '1' && github.run_attempt == '1'
+    if: >-
+      github.ref == 'refs/heads/main' && vars.TGEMS_SOLAR_AM_SHADOW == '1' && github.run_attempt == '1'
+      && github.event.workflow_run.head_sha == github.sha
+      && github.event.workflow_run.head_repository.id == github.event.repository.id
+      && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.run_attempt == 1
+      && (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')
+      && ((github.event.workflow_run.name == 'Same-day gap preview' && github.event.workflow_run.event == 'schedule'
+        && (contains(github.event.workflow_run.updated_at, 'T11:') || contains(github.event.workflow_run.updated_at, 'T13:')
+        || contains(github.event.workflow_run.updated_at, 'T17:') || contains(github.event.workflow_run.updated_at, 'T19:')
+        || contains(github.event.workflow_run.updated_at, 'T05:')))
+      || (github.event.workflow_run.name != 'Same-day gap preview'
+        && (contains(github.event.workflow_run.updated_at, 'T20:') || contains(github.event.workflow_run.updated_at, 'T21:')
+        || contains(github.event.workflow_run.updated_at, 'T22:') || contains(github.event.workflow_run.updated_at, 'T23:')
+        || contains(github.event.workflow_run.updated_at, 'T00:') || contains(github.event.workflow_run.updated_at, 'T01:'))))
     runs-on: ubuntu-latest
     timeout-minutes: 4
     continue-on-error: true
     env:
       TGEMS_SOLAR_AM_SHADOW: ${{ vars.TGEMS_SOLAR_AM_SHADOW }}
-      SOLAR_TASK: ${{ inputs.task }}
-      ORIGIN_SHA: ${{ inputs.origin }}
+      SOLAR_TASK: ${{ github.event.workflow_run.name == 'Same-day gap preview' && 'outside-issue' || 'after-issue' }}
       OMP_NUM_THREADS: '1'
       OPENBLAS_NUM_THREADS: '1'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -38,6 +47,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -m scripts.solar_am plan
+      - id: origin
+        if: steps.plan.outputs.mode == 'score-issue'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.solar_release_origin
       - if: steps.plan.outputs.mode != ''
         uses: actions/setup-python@v6
         with:
@@ -53,7 +67,7 @@ jobs:
       - if: steps.plan.outputs.mode == 'score-issue'
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.origin }}
+          ref: ${{ steps.origin.outputs.sha }}
           path: evidence
           fetch-depth: 2
           persist-credentials: false
@@ -80,6 +94,7 @@ jobs:
         if: steps.plan.outputs.mode != ''
         env:
           MODE: ${{ steps.plan.outputs.mode }}
+          ORIGIN_SHA: ${{ steps.origin.outputs.sha }}
           STUDY_DAY: ${{ steps.plan.outputs.day }}
           GH_TOKEN: ${{ !startsWith(steps.plan.outputs.mode, 'receive-') && github.token || '' }}
         run: python -m scripts.solar_am record

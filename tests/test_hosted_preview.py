@@ -17,11 +17,7 @@ def test_hosted_read_only():
 def test_one_dated_writer_and_shared_recovery():
     wf=yaml.safe_load((Path(h.sd.ROOT)/".github/workflows/sameday-gaps.yml").read_bytes())
     jobs=wf["jobs"]
-    assert set(jobs)=={"preview","publish","deliver","recover","confirm","solar-evidence"}
-    observer=jobs["solar-evidence"]
-    assert observer["permissions"]=={"contents":"read","actions":"read"}
-    assert "needs" not in observer and "secrets" not in observer
-    assert observer["uses"]=="./.github/workflows/solar-am.yml"
+    assert set(jobs)=={"preview","publish","deliver","recover","confirm"}
     assert jobs["confirm"]["permissions"]=={"contents":"read"}
     assert "concurrency" not in jobs["confirm"]
     assert {s["cron"] for s in wf[True]["schedule"]}=={"20 5 * * *","20 7,9,11,13,17,19 * * *"}

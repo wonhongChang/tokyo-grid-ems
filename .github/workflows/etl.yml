@@ -313,16 +313,3 @@ jobs:
     uses: ./.github/workflows/pages-recovery.yml
     with:
       failed_data_sha: ${{ needs.etl-and-deploy.outputs.releasable }}
-
-  solar-observation:
-    needs: etl-and-deploy
-    if: >-
-      github.ref == 'refs/heads/main' && vars.TGEMS_SOLAR_AM_SHADOW == '1'
-      && needs.etl-and-deploy.outputs.releasable != ''
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/solar-am.yml
-    with:
-      task: after-issue
-      origin: ${{ needs.etl-and-deploy.outputs.releasable }}

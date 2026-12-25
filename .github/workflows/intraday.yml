@@ -347,18 +347,3 @@ jobs:
     uses: ./.github/workflows/pages-recovery.yml
     with:
       failed_data_sha: ${{ needs.update-today.outputs.releasable }}
-
-  solar-observation:
-    needs: update-today
-    if: >-
-      github.ref == 'refs/heads/main' && vars.TGEMS_SOLAR_AM_SHADOW == '1'
-      && needs.update-today.outputs.releasable != ''
-      && (github.event_name == 'workflow_dispatch' || github.event.schedule == '20 16-20/2 * * *'
-      || github.event.schedule == '20 21 * * *' || github.event.schedule == '20 1 * * *')
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/solar-am.yml
-    with:
-      task: after-issue
-      origin: ${{ needs.update-today.outputs.releasable }}

@@ -143,14 +143,3 @@ jobs:
           GAP14_DIGEST: ${{ needs.preview.outputs.candidate }}
           DATA_SHA: ${{ needs.publish.outputs.sha }}
         run: python -m scripts.gap14 confirm "$DATA_SHA"
-
-  solar-evidence:
-    if: >-
-      github.ref == 'refs/heads/main' && github.event_name == 'schedule'
-      && vars.TGEMS_SOLAR_AM_SHADOW == '1'
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/solar-am.yml
-    with:
-      task: outside-issue
