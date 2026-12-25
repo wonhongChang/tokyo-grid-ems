@@ -165,6 +165,56 @@ def test_cli_sealed_only_never_public_metrics(checkout, tmp_path, monkeypatch, c
     assert not (checkout / "forbidden").exists()
 
 
+def test_health_counts_missing_receipts_before_actuals(checkout):
+    _issue(checkout, T.replace(hour=8, minute=30), write=False)
+    _commit(checkout, T.replace(hour=8, minute=33))
+    result = m.report(checkout, D)
+    assert result["health"]["counts"] == {"expected": 1, "missingOrInvalid": 1}
+    assert result["health"]["lastHealthyGitAt"] is None
+    assert result["health"]["consecutiveFailures"] == 1
+    assert result["schedule"]["expectedDays"] == 0
+    assert result["scores"]["all"]["rows"] == 0
+
+
+def test_health_separates_exclusions_from_failures_and_recovery():
+    day = str(D)
+    later = str(D + 4 * m.audit.DAY)
+    paths = {h: f"forecast_snapshots/{day}/{day}T{h:02}-30-00-09-00.json" for h in range(6, 14)}
+    paths["future"] = f"forecast_snapshots/{later}/{later}T07-30-00-09-00.json"
+    paths["d1"] = f"forecast_snapshots/{later}/{day}T11-30-00-09-00.json"
+    statuses = {6: "outside_window", 7: "ok", 8: "recovered", 9: "missing_input", 10: "ok", 12: "inactive"}
+    origins = {h: dict(snapshot=paths[h], status=status, gitAt=f"{day}T{h:02}:34:00+09:00",
+                       inputFallback=h == 10) for h, status in statuses.items()}
+    x = m._health(paths, origins, D + 4 * m.audit.DAY)
+    assert x["lastHealthyGitAt"] == x["lastNearGitAt"] == origins[7]["gitAt"]
+    assert x["counts"] == dict(excluded=2, expected=7, verified=5, degraded=3,
+                               outside_window=1, ok=2, missing_input=1, recovered=1, missingOrInvalid=2)
+    assert x["consecutiveFailures"] == 5
+    origins[13] = dict(snapshot=paths[13], status="ok", gitAt="latest", inputFallback=False)
+    assert m._health(paths, origins, D)["consecutiveFailures"] == 0
+
+
+def test_independent_writer_and_reviewer_share_opt_out_on_main():
+    from pathlib import Path
+    import yaml
+    workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+    enabled = "github.ref == 'refs/heads/main' && (vars.TGEMS_INNOVATION || '1') == '1'"
+    for name in ("etl", "intraday"):
+        jobs = yaml.safe_load((workflows / f"{name}.yml").read_bytes())["jobs"]
+        writer, = [j for j in jobs.values() if "TGEMS_INNOVATION" in j.get("env", {})]
+        assert writer["env"]["TGEMS_INNOVATION"] == "${{ " + enabled + " && '1' || '0' }}"
+        assert "TGEMS_INNOVATION_KEY" not in writer["env"]
+        for step in writer["steps"]:
+            key = step.get("env", {}).get("TGEMS_INNOVATION_KEY")
+            if key:
+                assert "env.TGEMS_INNOVATION == '1' && secrets.TGEMS_INNOVATION_KEY" in key
+    steps = {s["id"]: s for s in jobs["tracking-audit"]["steps"] if "id" in s}
+    assert steps["winter-review"]["if"] == "steps.shadow-history.outcome == 'success' && " + enabled
+    assert steps["winter-review"]["continue-on-error"] and steps["winter-archive"]["continue-on-error"]
+    assert any("steps.winter-archive.outcome" in s.get("env", {}).get("ARCHIVE", "")
+               for s in jobs["tracking-audit"]["steps"])
+
+
 def test_record_to_git_to_automatic_review_and_slot_limit(checkout, monkeypatch):
     root = checkout
     monkeypatch.setenv("TGEMS_INNOVATION_SHA", "c"*40)

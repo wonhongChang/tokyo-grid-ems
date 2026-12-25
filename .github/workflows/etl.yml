@@ -40,7 +40,7 @@ jobs:
       TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
       TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
-      TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && vars.TGEMS_INNOVATION != '0' && '1' || '0' }}
+      TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_INNOVATION || '1') == '1' && '1' || '0' }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
     environment:
       name: github-pages

@@ -139,7 +139,9 @@ def _issues(root, day, proofs, shadows, snapshots, used, counts, origins, chain)
         counts["writer:"+candidate["run"]] += 1
         origins[candidate["id"]] = dict(audit=blob["sha256"], commit=sha, gitAt=git_at.isoformat(),
                                         code=candidate["code"], run=candidate["run"], status=candidate["status"],
-                                        parent=candidate["parent"], snapshot=snapshots[key])
+                                        parent=candidate["parent"], snapshot=snapshots[key],
+                                        inputFallback=any(p["fallback"] for p in candidate["points"].values()
+                                                          if p["eligible"]))
         if d0_long.allowed(day) and r.get("longServed") is True:
             counts["verifiedIssues"] += 1
             verified.append((issue, max(ready, moment(candidate["sealedAt"])), r, candidate, sha, git_at))
@@ -181,6 +183,40 @@ def _rows(day, verified, temps, sunshine, actual, counts):
         if scheduled and slot and on_time and complete:
             successes.add(slot)
     return rows, successes
+
+
+def _health(snapshots, origins, through):
+    """Include today's first-adds even before demand is final. Never score a missing pair."""
+    receipts = {r["snapshot"]: r for r in origins.values()}
+    counts = Counter()
+    last_ok = last_near = None
+    streak = 0
+    for path in sorted(snapshots.values()):
+        day = date.fromisoformat(Path(path).parent.name)
+        if not n.FIRST <= day <= through or not Path(path).name.startswith(f"{day}T"):
+            continue
+        receipt = receipts.get(path)
+        if not d0_long.allowed(day) or (receipt and receipt["status"] in ("holiday", "inactive")):
+            counts["excluded"] += 1
+            continue
+        counts["expected"] += 1
+        if not receipt:
+            streak += 1
+            counts["missingOrInvalid"] += 1
+            continue
+        counts["verified"] += 1
+        status = receipt["status"]
+        counts[status] += 1
+        if status in ("missing_input", "recovered") or receipt["inputFallback"]:
+            streak += 1
+            counts["degraded"] += 1
+        else:
+            streak = 0
+            last_ok = receipt["gitAt"]
+            if status == "ok":
+                last_near = last_ok
+    return dict(counts=dict(counts), lastHealthyGitAt=last_ok, lastNearGitAt=last_near,
+                consecutiveFailures=streak)
 
 
 def report(root, as_of):
@@ -230,6 +266,7 @@ def report(root, as_of):
                      preFrozenPct=100*totals["frozenRows"]/totals["intendedRows"] if totals["intendedRows"] else None,
                      missingInputPct=rate("status:missing_input"))
     return dict(dataSha=head, policy=n.POLICY, version=n.VERSION, origins=origins, coverage=coverage,
+                health=_health(snapshots, origins, through),
                 missingReceipts=missing, **score(rows, readiness))
 
 
@@ -248,6 +285,15 @@ def main():
         with args.output.open("xb") as f:
             f.write(packed)
         schedule = result["schedule"]
+        health = result["health"]
+        counts = Counter(health["counts"])
+        print("Independent winter receipts verified / expected:", counts["verified"], "/", counts["expected"],
+              "excluded:", counts["excluded"], "outside window:", counts["outside_window"],
+              "missing inputs:", counts["missing_input"], "recovered:", counts["recovered"],
+              "degraded:", counts["degraded"], "last healthy Git:", health["lastHealthyGitAt"],
+              "last eligible Git:", health["lastNearGitAt"], "failure streak:", health["consecutiveFailures"])
+        if health["consecutiveFailures"]:
+            print("::warning::Latest regular issue lacks a healthy receipt. Inspect the optional writer and inputs.")
         first = any(v["counts"].get("readyNearRows") for v in result["coverage"].values())
         print("On-time eligible receipt:", bool(first), "Confirmed pairs:", bool(result["evidence"]["eligibleTargets"]))
         if not first:

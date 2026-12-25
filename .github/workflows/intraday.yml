@@ -55,7 +55,8 @@ jobs:
       TGEMS_D0_W: ${{ vars.TGEMS_D0_W }}
       TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
-      TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && vars.TGEMS_INNOVATION != '0' && '1' || '0' }}
+      # Normalize an absent setting before comparing: an explicit '0' remains off.
+      TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_INNOVATION || '1') == '1' && '1' || '0' }}
       TGEMS_CRON: ${{ github.event.schedule }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}
     environment:
@@ -312,7 +313,7 @@ jobs:
           path: ${{ runner.temp }}/forecast-audit.json
           retention-days: 60
       - name: Seal independent winter review (never serve or promote)
-        if: steps.shadow-history.outcome == 'success' && github.ref == 'refs/heads/main' && vars.TGEMS_INNOVATION != '0'
+        if: steps.shadow-history.outcome == 'success' && github.ref == 'refs/heads/main' && (vars.TGEMS_INNOVATION || '1') == '1'
         id: winter-review
         continue-on-error: true
         timeout-minutes: 2
@@ -326,15 +327,29 @@ jobs:
             echo "sealed=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v5
+        id: winter-archive
         if: steps.winter-review.outputs.sealed == 'true'
         continue-on-error: true
         with:
           name: winter-review-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/review.sealed
           retention-days: 60
-      - name: Flag missing review
-        if: steps.winter-review.outcome == 'failure'
-        run: echo "::warning::Independent winter evidence could not be reviewed."
+      - name: Check independent review and archive
+        if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          SETTING: ${{ vars.TGEMS_INNOVATION || '1' }}
+          REVIEW: ${{ steps.winter-review.outcome }}
+          ARCHIVE: ${{ steps.winter-archive.outcome }}
+        run: |
+          today=$(TZ=Asia/Tokyo date +%Y%m%d)
+          if (( today >= 20261224 && today <= 20270307 )); then
+            if [[ "$SETTING" == 0 ]]; then
+              echo "::notice::Independent winter review explicitly disabled."
+            elif [[ "$SETTING" != 1 || "$REVIEW" != success || "$ARCHIVE" != success ]]; then
+              echo "::warning::Independent winter evidence unavailable. Check switch, history, review and archive."
+            fi
+          fi
       - name: Flag incomplete evidence
         if: steps.shadow-history.outcome == 'failure' || steps.tracking-score.outcome == 'failure' || steps.forecast-score.outcome == 'failure'
         run: |
