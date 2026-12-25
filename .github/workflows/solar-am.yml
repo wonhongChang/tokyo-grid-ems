@@ -1,0 +1,94 @@
+name: Solar AM evidence
+# Reusable only. No schedule, data write permission or deployment secrets.
+on:
+  workflow_call:
+    inputs:
+      task:
+        type: string
+        required: true
+      origin:
+        type: string
+        default: ''
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main' && vars.TGEMS_SOLAR_AM_SHADOW == '1' && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    continue-on-error: true
+    env:
+      TGEMS_SOLAR_AM_SHADOW: ${{ vars.TGEMS_SOLAR_AM_SHADOW }}
+      SOLAR_TASK: ${{ inputs.task }}
+      ORIGIN_SHA: ${{ inputs.origin }}
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            python
+            config
+            scripts
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m scripts.solar_am plan
+      - if: steps.plan.outputs.mode != ''
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            scripts/solar_am/weather-requirements.txt
+      - if: startsWith(steps.plan.outputs.mode, 'receive-')
+        run: python -m pip install --only-binary=":all:" --timeout 12 --retries 0 -r scripts/solar_am/weather-requirements.txt
+      - if: steps.plan.outputs.mode == 'score-issue' || steps.plan.outputs.mode == 'review'
+        run: python -m pip install --only-binary=":all:" --timeout 12 --retries 0 -r requirements.txt
+      - if: steps.plan.outputs.mode == 'score-issue'
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.origin }}
+          path: evidence
+          fetch-depth: 2
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.hourly_cache.parquet
+            /actual/${{ steps.plan.outputs.day }}.json
+            /forecast/${{ steps.plan.outputs.day }}.json
+            /forecast_snapshots/${{ steps.plan.outputs.day }}/
+            /ops/forecast-audit/${{ steps.plan.outputs.day }}/
+      - if: steps.plan.outputs.mode == 'review'
+        uses: actions/checkout@v6
+        with:
+          ref: data
+          path: evidence
+          fetch-depth: 2000
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /ops/forecast-audit/
+            /actual/
+            /.etl_state.json
+      - id: record
+        if: steps.plan.outputs.mode != ''
+        env:
+          MODE: ${{ steps.plan.outputs.mode }}
+          STUDY_DAY: ${{ steps.plan.outputs.day }}
+          GH_TOKEN: ${{ !startsWith(steps.plan.outputs.mode, 'receive-') && github.token || '' }}
+        run: python -m scripts.solar_am record
+      - if: steps.record.outputs.name != ''
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.record.outputs.name }}
+          path: ${{ runner.temp }}/solar-am/receipt.json
+          if-no-files-found: error
+          retention-days: 90
+      - if: failure()
+        run: echo "::warning::No solar AM evidence. Audit this slot as fallback, not a successful prediction."
