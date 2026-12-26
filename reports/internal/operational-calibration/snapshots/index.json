@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2026-12-26T19:24:24+09:00",
+  "generatedAt": "2026-12-26T21:26:25+09:00",
   "retentionDays": 14,
   "maxPerDay": 24,
   "dates": [
@@ -642,28 +642,28 @@
     {
       "date": "2026-12-26",
       "path": "reports/internal/operational-calibration/snapshots/2026-12-26/index.json",
-      "snapshotCount": 16,
+      "snapshotCount": 17,
       "latest": {
         "date": "2026-12-26",
-        "generatedAt": "2026-12-26T19:24:24+09:00",
-        "path": "reports/internal/operational-calibration/snapshots/2026-12-26/2026-12-26T19-24-24-09-00.json",
+        "generatedAt": "2026-12-26T21:26:25+09:00",
+        "path": "reports/internal/operational-calibration/snapshots/2026-12-26/2026-12-26T21-26-25-09-00.json",
         "model": "lgbm_quantile_q50",
         "applied": true,
-        "observedHours": 19,
+        "observedHours": 21,
         "fallbackActualHours": 0,
-        "lastObservedHour": 18,
-        "baseAdjustmentMw": 758.5,
+        "lastObservedHour": 20,
+        "baseAdjustmentMw": 934.7,
         "appliedDayBiasMw": 0.0,
         "appliedRegimeReason": [
           "intraday_observed_residual",
-          "non_business_evening_positive_residual_damping"
+          "evening_decline_continuity_guard"
         ],
         "sourceConfidence": {
           "level": "observed",
-          "actualHours": 19,
-          "usableObservedHours": 19,
+          "actualHours": 21,
+          "usableObservedHours": 21,
           "fallbackIgnoredHours": 0,
-          "missingHours": 5
+          "missingHours": 3
         },
         "businessTypeTransitionPriorApplied": false,
         "businessTypeTransitionApplied": false,
@@ -679,12 +679,12 @@
         "morningObservedAnchorCapMaxReductionMw": 0.0,
         "afternoonObservedAnchorCapApplied": false,
         "afternoonObservedAnchorCapMaxReductionMw": 0.0,
-        "eveningDeclineContinuityGuardApplied": false,
-        "eveningDeclineContinuityMaxReductionMw": 0.0,
+        "eveningDeclineContinuityGuardApplied": true,
+        "eveningDeclineContinuityMaxReductionMw": 900.0,
         "negResidualRecoveryDampingApplied": false,
-        "residualCarryoverHours": 5,
+        "residualCarryoverHours": 3,
         "changedForecastHours": 24,
-        "maxAbsCalibrationDeltaMw": 830.1
+        "maxAbsCalibrationDeltaMw": 2719.4
       }
     }
   ]
