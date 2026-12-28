@@ -191,27 +191,27 @@
     },
     {
       "ts": "2026-12-28T21:00:00+09:00",
-      "forecastMw": 36299.5,
-      "p95LowerMw": 33863.5,
-      "p95UpperMw": 38735.5,
-      "p99LowerMw": 31427.5,
-      "p99UpperMw": 41171.5
+      "forecastMw": 36860.9,
+      "p95LowerMw": 33110.9,
+      "p95UpperMw": 40610.9,
+      "p99LowerMw": 29360.9,
+      "p99UpperMw": 44360.9
     },
     {
       "ts": "2026-12-28T22:00:00+09:00",
-      "forecastMw": 34152.6,
-      "p95LowerMw": 30601.8,
-      "p95UpperMw": 37703.4,
-      "p99LowerMw": 27051.0,
-      "p99UpperMw": 41254.2
+      "forecastMw": 34392.6,
+      "p95LowerMw": 31956.6,
+      "p95UpperMw": 36828.6,
+      "p99LowerMw": 29520.6,
+      "p99UpperMw": 39264.6
     },
     {
       "ts": "2026-12-28T23:00:00+09:00",
-      "forecastMw": 31930.3,
-      "p95LowerMw": 28379.5,
-      "p95UpperMw": 35481.1,
-      "p99LowerMw": 24828.7,
-      "p99UpperMw": 39031.9
+      "forecastMw": 32404.4,
+      "p95LowerMw": 29968.4,
+      "p95UpperMw": 34840.4,
+      "p99LowerMw": 27532.4,
+      "p99UpperMw": 37276.4
     }
   ],
   "intervalCalibration": {
@@ -219,7 +219,7 @@
     "availability": "ok",
     "method": "lead_aware_conformal_target_width",
     "source": "finalized_actual_vs_issued_forecast",
-    "issuedAt": "2026-12-28T19:23:50+09:00",
+    "issuedAt": "2026-12-28T21:30:10+09:00",
     "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
     "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
     "floorsMwByTimeBand": {},
@@ -227,10 +227,8 @@
       "availability": "ok",
       "application": "replace_symmetric_p95_half_width",
       "targetWidthsMwByHour": {
-        "20": 2436.0,
-        "21": 2436.0,
-        "22": 3550.8,
-        "23": 3550.8
+        "22": 2436.0,
+        "23": 2436.0
       },
       "detailsByHour": {
         "0": {
@@ -574,23 +572,40 @@
           "application": "native_fallback"
         },
         "20": {
-          "leadBand": "0_2h",
+          "leadBand": null,
           "timeBand": "evening",
           "groups": {
             "same_regime": {
-              "samples": 70,
-              "days": 14,
-              "quantileMw": 1621.9
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             },
             "all_regime": {
-              "samples": 95,
-              "days": 19,
-              "quantileMw": 2320.0
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             }
           },
-          "application": "lead_target"
+          "application": "native_fallback"
         },
         "21": {
+          "leadBand": null,
+          "timeBand": "evening",
+          "groups": {
+            "same_regime": {
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
+            },
+            "all_regime": {
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
+            }
+          },
+          "application": "native_fallback"
+        },
+        "22": {
           "leadBand": "0_2h",
           "timeBand": "evening",
           "groups": {
@@ -603,40 +618,23 @@
               "samples": 95,
               "days": 19,
               "quantileMw": 2320.0
-            }
-          },
-          "application": "lead_target"
-        },
-        "22": {
-          "leadBand": "2_4h",
-          "timeBand": "evening",
-          "groups": {
-            "same_regime": {
-              "samples": 70,
-              "days": 14,
-              "quantileMw": 1980.3
-            },
-            "all_regime": {
-              "samples": 95,
-              "days": 19,
-              "quantileMw": 3381.7
             }
           },
           "application": "lead_target"
         },
         "23": {
-          "leadBand": "2_4h",
+          "leadBand": "0_2h",
           "timeBand": "evening",
           "groups": {
             "same_regime": {
               "samples": 70,
               "days": 14,
-              "quantileMw": 1980.3
+              "quantileMw": 1621.9
             },
             "all_regime": {
               "samples": 95,
               "days": 19,
-              "quantileMw": 3381.7
+              "quantileMw": 2320.0
             }
           },
           "application": "lead_target"
@@ -673,12 +671,14 @@
       15,
       16,
       17,
-      18
+      18,
+      19,
+      20
     ]
   },
   "d0Refit": {
     "version": "v14-r2-d0-heat-20261122",
-    "issuedAt": "2026-12-28T19:23:50+09:00",
+    "issuedAt": "2026-12-28T21:30:10+09:00",
     "referenceSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3",
     "referenceSeries": [
       {
@@ -851,27 +851,27 @@
       },
       {
         "ts": "2026-12-28T21:00:00+09:00",
-        "forecastMw": 36256.1,
-        "p95LowerMw": 33201.5,
-        "p95UpperMw": 39310.7,
-        "p99LowerMw": 30146.9,
-        "p99UpperMw": 42365.3
+        "forecastMw": 37199.1,
+        "p95LowerMw": 33449.1,
+        "p95UpperMw": 40949.1,
+        "p99LowerMw": 29699.1,
+        "p99UpperMw": 44699.1
       },
       {
         "ts": "2026-12-28T22:00:00+09:00",
-        "forecastMw": 34368.3,
-        "p95LowerMw": 30817.5,
-        "p95UpperMw": 37919.1,
-        "p99LowerMw": 27266.7,
-        "p99UpperMw": 41469.9
+        "forecastMw": 34867.5,
+        "p95LowerMw": 31812.9,
+        "p95UpperMw": 37922.1,
+        "p99LowerMw": 28758.3,
+        "p99UpperMw": 40976.7
       },
       {
         "ts": "2026-12-28T23:00:00+09:00",
-        "forecastMw": 32850.6,
-        "p95LowerMw": 29299.8,
-        "p95UpperMw": 36401.4,
-        "p99LowerMw": 25749.0,
-        "p99UpperMw": 39952.2
+        "forecastMw": 32937.6,
+        "p95LowerMw": 29883.0,
+        "p95UpperMw": 35992.2,
+        "p99LowerMw": 26828.4,
+        "p99UpperMw": 39046.8
       }
     ],
     "preservedHours": [
@@ -893,9 +893,11 @@
       15,
       16,
       17,
-      18
+      18,
+      19,
+      20
     ],
-    "comparisonSha256": "81d46b818e2e96d154502de6db9b05b6328369719eb068fc15618e8daf5ea0b5",
+    "comparisonSha256": "2792e130988b8278784ffd7340bd7b240f34d48690f0478a377c8ad5990529b7",
     "baselineSha256": "b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27",
     "baselineSeries": [
       {
@@ -1068,27 +1070,27 @@
       },
       {
         "ts": "2026-12-28T21:00:00+09:00",
-        "forecastMw": 36280.0,
-        "p95LowerMw": 33738.5,
-        "p95UpperMw": 38821.5,
-        "p99LowerMw": 31197.0,
-        "p99UpperMw": 41363.0
+        "forecastMw": 36905.1,
+        "p95LowerMw": 33155.1,
+        "p95UpperMw": 40655.1,
+        "p99LowerMw": 29405.1,
+        "p99UpperMw": 44405.1
       },
       {
         "ts": "2026-12-28T22:00:00+09:00",
-        "forecastMw": 34254.7,
-        "p95LowerMw": 30703.9,
-        "p95UpperMw": 37805.5,
-        "p99LowerMw": 27153.1,
-        "p99UpperMw": 41356.3
+        "forecastMw": 34322.7,
+        "p95LowerMw": 31781.2,
+        "p95UpperMw": 36864.2,
+        "p99LowerMw": 29239.7,
+        "p99UpperMw": 39405.7
       },
       {
         "ts": "2026-12-28T23:00:00+09:00",
-        "forecastMw": 32362.0,
-        "p95LowerMw": 28811.2,
-        "p95UpperMw": 35912.8,
-        "p99LowerMw": 25260.4,
-        "p99UpperMw": 39463.6
+        "forecastMw": 32297.6,
+        "p95LowerMw": 29756.1,
+        "p95UpperMw": 34839.1,
+        "p99LowerMw": 27214.6,
+        "p99UpperMw": 37380.6
       }
     ],
     "tracking": {
@@ -1267,31 +1269,31 @@
         },
         {
           "ts": "2026-12-28T21:00:00+09:00",
-          "forecastMw": 36649.7,
-          "p95LowerMw": 34213.7,
-          "p95UpperMw": 39085.7,
-          "p99LowerMw": 31777.7,
-          "p99UpperMw": 41521.7
+          "forecastMw": 36860.9,
+          "p95LowerMw": 33110.9,
+          "p95UpperMw": 40610.9,
+          "p99LowerMw": 29360.9,
+          "p99UpperMw": 44360.9
         },
         {
           "ts": "2026-12-28T22:00:00+09:00",
-          "forecastMw": 34281.2,
-          "p95LowerMw": 30730.4,
-          "p95UpperMw": 37832.0,
-          "p99LowerMw": 27179.6,
-          "p99UpperMw": 41382.8
+          "forecastMw": 34327.3,
+          "p95LowerMw": 31891.3,
+          "p95UpperMw": 36763.3,
+          "p99LowerMw": 29455.3,
+          "p99UpperMw": 39199.3
         },
         {
           "ts": "2026-12-28T23:00:00+09:00",
-          "forecastMw": 32001.2,
-          "p95LowerMw": 28450.4,
-          "p95UpperMw": 35552.0,
-          "p99LowerMw": 24899.6,
-          "p99UpperMw": 39102.8
+          "forecastMw": 32405.4,
+          "p95LowerMw": 29969.4,
+          "p95UpperMw": 34841.4,
+          "p99LowerMw": 27533.4,
+          "p99UpperMw": 37277.4
         }
       ]
     },
-    "trackingSha256": "242c1073e17741c28bc214660f7c585530009ec269baaa290376722a7e915028",
+    "trackingSha256": "e42d97bf0c0180d893d7b799f3ac2e4733a686f3be140b044654c6a1d0f0998e",
     "j10": {
       "policy": "8f84bb050722de1ccf86b56895c31e0076a59ca1d92e104e7ba58c89b1913ad3",
       "artifact": "e7cfc9dd8fc42b336070426d6eaabe11993fd6db6a871a2f47c16dbf80070f06",
@@ -1479,27 +1481,27 @@
         },
         {
           "ts": "2026-12-28T21:00:00+09:00",
-          "forecastMw": 36299.5,
-          "p95LowerMw": 33863.5,
-          "p95UpperMw": 38735.5,
-          "p99LowerMw": 31427.5,
-          "p99UpperMw": 41171.5
+          "forecastMw": 36860.9,
+          "p95LowerMw": 33110.9,
+          "p95UpperMw": 40610.9,
+          "p99LowerMw": 29360.9,
+          "p99UpperMw": 44360.9
         },
         {
           "ts": "2026-12-28T22:00:00+09:00",
-          "forecastMw": 34152.6,
-          "p95LowerMw": 30601.8,
-          "p95UpperMw": 37703.4,
-          "p99LowerMw": 27051.0,
-          "p99UpperMw": 41254.2
+          "forecastMw": 34392.6,
+          "p95LowerMw": 31956.6,
+          "p95UpperMw": 36828.6,
+          "p99LowerMw": 29520.6,
+          "p99UpperMw": 39264.6
         },
         {
           "ts": "2026-12-28T23:00:00+09:00",
-          "forecastMw": 31930.3,
-          "p95LowerMw": 28379.5,
-          "p95UpperMw": 35481.1,
-          "p99LowerMw": 24828.7,
-          "p99UpperMw": 39031.9
+          "forecastMw": 32404.4,
+          "p95LowerMw": 29968.4,
+          "p95UpperMw": 34840.4,
+          "p99LowerMw": 27532.4,
+          "p99UpperMw": 37276.4
         }
       ],
       "twMetadata": {
@@ -1516,7 +1518,7 @@
           "availability": "ok",
           "method": "lead_aware_conformal_target_width",
           "source": "finalized_actual_vs_issued_forecast",
-          "issuedAt": "2026-12-28T19:23:50+09:00",
+          "issuedAt": "2026-12-28T21:30:10+09:00",
           "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
           "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
           "floorsMwByTimeBand": {},
@@ -1524,10 +1526,8 @@
             "availability": "ok",
             "application": "replace_symmetric_p95_half_width",
             "targetWidthsMwByHour": {
-              "20": 2436.0,
-              "21": 2436.0,
-              "22": 3550.8,
-              "23": 3550.8
+              "22": 2436.0,
+              "23": 2436.0
             },
             "detailsByHour": {
               "0": {
@@ -1871,23 +1871,40 @@
                 "application": "native_fallback"
               },
               "20": {
-                "leadBand": "0_2h",
+                "leadBand": null,
                 "timeBand": "evening",
                 "groups": {
                   "same_regime": {
-                    "samples": 70,
-                    "days": 14,
-                    "quantileMw": 1621.9
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
                   },
                   "all_regime": {
-                    "samples": 95,
-                    "days": 19,
-                    "quantileMw": 2320.0
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
                   }
                 },
-                "application": "lead_target"
+                "application": "native_fallback"
               },
               "21": {
+                "leadBand": null,
+                "timeBand": "evening",
+                "groups": {
+                  "same_regime": {
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
+                  },
+                  "all_regime": {
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
+                  }
+                },
+                "application": "native_fallback"
+              },
+              "22": {
                 "leadBand": "0_2h",
                 "timeBand": "evening",
                 "groups": {
@@ -1900,40 +1917,23 @@
                     "samples": 95,
                     "days": 19,
                     "quantileMw": 2320.0
-                  }
-                },
-                "application": "lead_target"
-              },
-              "22": {
-                "leadBand": "2_4h",
-                "timeBand": "evening",
-                "groups": {
-                  "same_regime": {
-                    "samples": 70,
-                    "days": 14,
-                    "quantileMw": 1980.3
-                  },
-                  "all_regime": {
-                    "samples": 95,
-                    "days": 19,
-                    "quantileMw": 3381.7
                   }
                 },
                 "application": "lead_target"
               },
               "23": {
-                "leadBand": "2_4h",
+                "leadBand": "0_2h",
                 "timeBand": "evening",
                 "groups": {
                   "same_regime": {
                     "samples": 70,
                     "days": 14,
-                    "quantileMw": 1980.3
+                    "quantileMw": 1621.9
                   },
                   "all_regime": {
                     "samples": 95,
                     "days": 19,
-                    "quantileMw": 3381.7
+                    "quantileMw": 2320.0
                   }
                 },
                 "application": "lead_target"
@@ -1970,7 +1970,9 @@
             15,
             16,
             17,
-            18
+            18,
+            19,
+            20
           ]
         }
       },
@@ -1992,13 +1994,13 @@
         35046.7,
         35579.2,
         36913.1,
-        38482.9,
-        39976.2,
-        38813.5,
-        37409.8,
-        37332.3,
-        34909.2,
-        32578.9
+        39470.0,
+        40149.8,
+        38947.4,
+        37957.8,
+        37529.9,
+        34942.8,
+        32971.6
       ],
       "twPre": [
         30657.1,
@@ -2018,13 +2020,13 @@
         35046.7,
         35579.2,
         36913.1,
-        38482.9,
-        39976.2,
-        38813.5,
-        37409.8,
-        37332.3,
-        34909.2,
-        32578.9
+        39470.0,
+        40149.8,
+        38947.4,
+        37957.8,
+        37529.9,
+        34942.8,
+        32971.6
       ],
       "twPost": [
         30657.1,
@@ -2044,13 +2046,13 @@
         35046.7,
         35579.2,
         36913.1,
-        38482.9,
-        39976.2,
-        38130.0,
-        37367.9,
-        36649.7,
-        34281.2,
-        32001.2
+        39470.0,
+        40149.8,
+        38947.4,
+        37957.8,
+        36860.9,
+        34327.3,
+        32405.4
       ],
       "unissued": [],
       "preW": [
@@ -2224,27 +2226,27 @@
         },
         {
           "ts": "2026-12-28T21:00:00+09:00",
-          "forecastMw": 36659.6,
-          "p95LowerMw": 34811.2,
-          "p95UpperMw": 38508.0,
-          "p99LowerMw": 32962.8,
-          "p99UpperMw": 40356.4
+          "forecastMw": 36681.8,
+          "p95LowerMw": 32931.8,
+          "p95UpperMw": 40431.8,
+          "p99LowerMw": 29181.8,
+          "p99UpperMw": 44181.8
         },
         {
           "ts": "2026-12-28T22:00:00+09:00",
-          "forecastMw": 34470.4,
-          "p95LowerMw": 31637.5,
-          "p95UpperMw": 37303.3,
-          "p99LowerMw": 28804.6,
-          "p99UpperMw": 40136.2
+          "forecastMw": 34459.9,
+          "p95LowerMw": 32611.5,
+          "p95UpperMw": 36308.3,
+          "p99LowerMw": 30763.1,
+          "p99UpperMw": 38156.7
         },
         {
           "ts": "2026-12-28T23:00:00+09:00",
-          "forecastMw": 32069.5,
-          "p95LowerMw": 29236.6,
-          "p95UpperMw": 34902.4,
-          "p99LowerMw": 26403.7,
-          "p99UpperMw": 37735.3
+          "forecastMw": 32086.5,
+          "p95LowerMw": 30238.1,
+          "p95UpperMw": 33934.9,
+          "p99LowerMw": 28389.7,
+          "p99UpperMw": 35783.3
         }
       ],
       "longSeries": [
@@ -2404,44 +2406,44 @@
           "ts": "2026-12-28T19:00:00+09:00",
           "forecastMw": 38130.0,
           "p95LowerMw": 34380.0,
-          "p95UpperMw": 41880.0,
+          "p95UpperMw": 41053.2,
           "p99LowerMw": 30630.0,
-          "p99UpperMw": 45630.0
+          "p99UpperMw": 43976.4
         },
         {
           "ts": "2026-12-28T20:00:00+09:00",
-          "forecastMw": 37399.8,
-          "p95LowerMw": 35551.4,
-          "p95UpperMw": 39248.2,
-          "p99LowerMw": 33703.0,
-          "p99UpperMw": 41096.6
+          "forecastMw": 37132.8,
+          "p95LowerMw": 34696.8,
+          "p95UpperMw": 39568.8,
+          "p99LowerMw": 32260.8,
+          "p99UpperMw": 42004.8
         },
         {
           "ts": "2026-12-28T21:00:00+09:00",
-          "forecastMw": 36306.5,
-          "p95LowerMw": 34458.1,
-          "p95UpperMw": 38154.9,
-          "p99LowerMw": 32609.7,
-          "p99UpperMw": 40003.3
+          "forecastMw": 36681.8,
+          "p95LowerMw": 32931.8,
+          "p95UpperMw": 40431.8,
+          "p99LowerMw": 29181.8,
+          "p99UpperMw": 44181.8
         },
         {
           "ts": "2026-12-28T22:00:00+09:00",
-          "forecastMw": 34307.4,
-          "p95LowerMw": 31474.5,
-          "p95UpperMw": 37140.3,
-          "p99LowerMw": 28641.6,
-          "p99UpperMw": 39973.2
+          "forecastMw": 34458.9,
+          "p95LowerMw": 32610.5,
+          "p95UpperMw": 36307.3,
+          "p99LowerMw": 30762.1,
+          "p99UpperMw": 38155.7
         },
         {
           "ts": "2026-12-28T23:00:00+09:00",
-          "forecastMw": 31991.0,
-          "p95LowerMw": 29158.1,
-          "p95UpperMw": 34823.9,
-          "p99LowerMw": 26325.2,
-          "p99UpperMw": 37656.8
+          "forecastMw": 32179.3,
+          "p95LowerMw": 30330.9,
+          "p95UpperMw": 34027.7,
+          "p99LowerMw": 28482.5,
+          "p99UpperMw": 35876.1
         }
       ]
     },
-    "longSha256": "f1a4a16b375afa8fdc011f52d12000caf138016e946456785ab1862b71dca6dc"
+    "longSha256": "b59c431b0ca63d670b1d34f13f8402165d166dd5ecb76007fa675fbd2fe6799d"
   }
 }
