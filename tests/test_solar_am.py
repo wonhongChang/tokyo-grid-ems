@@ -3,6 +3,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 from pathlib import Path
+import subprocess
 from zipfile import ZipFile
 
 import pytest
@@ -178,6 +179,68 @@ def test_workflow_observation_is_read_only_and_has_no_scheduler():
         publisher = yaml.safe_load(Path(path).read_bytes())
         assert publisher["name"] == name
         assert "solar-am" not in str(publisher) and "TGEMS_SOLAR_AM_SHADOW" not in str(publisher)
+
+
+def test_sparse_issue_reader_needs_no_tomorrow_blobs(tmp_path, monkeypatch):
+    """Exercise the workflow's real partial clone, not a full working tree."""
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+    monkeypatch.setenv("GIT_AUTHOR_DATE", ISSUE.isoformat())
+    monkeypatch.setenv("GIT_COMMITTER_DATE", ISSUE.isoformat())
+    monkeypatch.setenv("GIT_AUTHOR_NAME", "test")
+    monkeypatch.setenv("GIT_COMMITTER_NAME", "test")
+    monkeypatch.setenv("GIT_AUTHOR_EMAIL", "test@example.invalid")
+    monkeypatch.setenv("GIT_COMMITTER_EMAIL", "test@example.invalid")
+
+    def git(folder, *args):
+        return subprocess.check_output(["git", *args], cwd=folder, text=True).strip()
+
+    def put(name, body):
+        path = origin / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(json.dumps(body).encode())
+
+    wf = yaml.safe_load(Path(".github/workflows/solar-am.yml").read_bytes())
+    steps = wf["jobs"]["observe"]["steps"]
+    checkout, = [s for s in steps if s.get("with", {}).get("ref") == "${{ steps.origin.outputs.sha }}"]
+    options = checkout["with"]
+    setup = steps[steps.index(checkout)+1]
+    assert setup["if"] == checkout["if"] == "steps.plan.outputs.mode == 'score-issue'"
+    assert setup["run"] == "git -C evidence config --local diff.renames false"
+    assert options["sparse-checkout-cone-mode"] is False
+
+    origin = tmp_path / "origin"
+    git(tmp_path, "init", "-q", "origin")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    old = f"forecast_snapshots/{FIRST}/pruned.json"
+    put(old, {"old": True})
+    git(origin, "add", ".")
+    git(origin, "commit", "-qm", "previous snapshot", "--no-gpg-sign")
+    (origin / old).unlink()
+    curve = [dict(point(40000+h), ts=(START+h*HOUR).isoformat()) for h in range(24)]
+    snapshot = {"series": curve}
+    path = f"forecast_snapshots/{FIRST}/current.json"
+    tomorrow = f"forecast_snapshots/{FIRST+DAY}/next.json"
+    put(path, snapshot)
+    put(tomorrow, {"outside": True})
+    blob = git(origin, "hash-object", path)
+    record = dict(audit(), schemaVersion=1, sealedAt=ISSUE.isoformat(), snapshot=digest(snapshot),
+                  snapshotBlob=blob, calendar={"version": "0"*64}, curves={"official": curve},
+                  versions={"official": "test"})
+    put(f"ops/forecast-audit/{FIRST}/{ISSUE:%Y%m%d-%H%M%S-%f}.json", envelope(record))
+    git(origin, "add", "-A")
+    git(origin, "commit", "-qm", "regular issue", "--no-gpg-sign")
+    commit = git(origin, "rev-parse", "HEAD")
+    outside = git(origin, "rev-parse", f"HEAD:{tomorrow}")
+    root = tmp_path / options["path"]
+    git(tmp_path, "clone", "-q", "--no-checkout", "--filter=blob:none",
+        "--depth", str(options["fetch-depth"]), origin.as_uri(), root.name)
+    paths = options["sparse-checkout"].replace("${{ steps.plan.outputs.day }}", str(FIRST))
+    git(root, "sparse-checkout", "set", "--no-cone", *paths.splitlines())
+    git(root, "checkout", "-q", "--detach", commit)
+    git(tmp_path, *setup["run"].split()[1:])
+    assert git(root, "config", "--local", "--get", "diff.renames") == "false"
+    assert ledger.source(root, commit)[0] == record
+    assert "?" + outside in git(root, "rev-list", "--objects", "--missing=print", "HEAD").splitlines()
 
 
 def test_completed_run_is_bound_to_the_right_data_and_code():

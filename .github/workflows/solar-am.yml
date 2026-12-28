@@ -78,6 +78,11 @@ jobs:
             /forecast/${{ steps.plan.outputs.day }}.json
             /forecast_snapshots/${{ steps.plan.outputs.day }}/
             /ops/forecast-audit/${{ steps.plan.outputs.day }}/
+      # Even git show -s can prefetch unrelated blobs for rename detection.
+      # Keep the frozen reader offline and the release checkout day-scoped.
+      - name: Disable rename detection in the sparse issue checkout
+        if: steps.plan.outputs.mode == 'score-issue'
+        run: git -C evidence config --local diff.renames false
       - if: steps.plan.outputs.mode == 'review'
         uses: actions/checkout@v6
         with:
