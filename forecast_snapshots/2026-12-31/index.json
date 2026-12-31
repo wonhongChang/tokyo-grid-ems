@@ -1,33 +1,9 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2026-12-31T11:28:38+09:00",
+  "generatedAt": "2026-12-31T12:16:30+09:00",
   "targetDate": "2026-12-31",
   "snapshots": [
-    {
-      "targetDate": "2026-12-31",
-      "generatedAt": "2026-12-30T15:34:48+09:00",
-      "runType": "intraday",
-      "path": "forecast_snapshots/2026-12-31/2026-12-30T15-34-48-09-00.json",
-      "model": {
-        "name": "lgbm_quantile_q50",
-        "version": "mvp-1",
-        "nWeeks": 12,
-        "contract": "v14-r2-source-robust-day-ahead",
-        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
-      },
-      "peak": {
-        "forecastMw": 33994.6,
-        "at": "2026-12-31T18:00:00+09:00",
-        "interval": {
-          "p95Lower": 30244.6,
-          "p95Upper": 37744.6
-        }
-      },
-      "observedActualHoursAtGeneration": 0,
-      "fallbackActualHoursAtGeneration": 0,
-      "lastObservedActualHour": null
-    },
     {
       "targetDate": "2026-12-31",
       "generatedAt": "2026-12-30T17:27:35+09:00",
@@ -409,6 +385,32 @@
       "observedActualHoursAtGeneration": 11,
       "fallbackActualHoursAtGeneration": 0,
       "lastObservedActualHour": 10
+    },
+    {
+      "targetDate": "2026-12-31",
+      "generatedAt": "2026-12-31T12:16:30+09:00",
+      "runType": "intraday",
+      "path": "forecast_snapshots/2026-12-31/2026-12-31T12-16-30-09-00.json",
+      "model": {
+        "name": "lgbm_quantile_q50_intraday_residual",
+        "version": "v14-r2-d0-heat-20261122",
+        "nWeeks": 12,
+        "contract": "v14-r2-source-robust-day-ahead",
+        "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
+        "trainingCutoff": "2026-11-22",
+        "tracking": "applied"
+      },
+      "peak": {
+        "forecastMw": 34649.3,
+        "at": "2026-12-31T20:00:00+09:00",
+        "interval": {
+          "p95Lower": 31244.9,
+          "p95Upper": 38053.7
+        }
+      },
+      "observedActualHoursAtGeneration": 12,
+      "fallbackActualHoursAtGeneration": 0,
+      "lastObservedActualHour": 11
     }
   ]
 }
