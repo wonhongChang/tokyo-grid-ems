@@ -1,0 +1,181 @@
+{
+  "schemaVersion": "1.0.0",
+  "timezone": "Asia/Tokyo",
+  "generatedAt": "2027-01-01T00:15:51+09:00",
+  "date": "2026-12-31",
+  "availability": "ok",
+  "model": {
+    "name": "lgbm_quantile_q50_intraday_residual",
+    "family": "lgbm_quantile_q50"
+  },
+  "summary": {
+    "comparableHours": 23,
+    "modelMaeMw": 716.2,
+    "tepcoMaeMw": 461.7,
+    "modelWapePct": 2.36,
+    "tepcoWapePct": 1.52,
+    "modelRmseMw": 894.1,
+    "tepcoRmseMw": 685.0,
+    "modelMaxErrorMw": 2011.7,
+    "tepcoMaxErrorMw": 2020.0,
+    "modelMaxErrorHour": 11,
+    "tepcoMaxErrorHour": 11,
+    "maeGapMw": 254.5,
+    "wapeGapPct": 0.84,
+    "verdict": "tepco_better",
+    "modelWins": 5,
+    "tepcoWins": 18,
+    "ties": 0,
+    "modelAdvantageHours": 5,
+    "tepcoAdvantageHours": 18,
+    "equalHours": 0,
+    "modelAdvantageRate": 0.217
+  },
+  "peak": {
+    "actual": {
+      "hour": 18,
+      "actualMw": 34630.0
+    },
+    "model": {
+      "hour": 19,
+      "forecastMw": 35511.7,
+      "errorAtActualPeakMw": 545.9,
+      "timeErrorHours": 1
+    },
+    "tepco": {
+      "hour": 18,
+      "forecastMw": 35370.0,
+      "errorAtActualPeakMw": 740.0,
+      "timeErrorHours": 0
+    }
+  },
+  "timeBands": [
+    {
+      "code": "overnight",
+      "label": "00-05",
+      "hours": 6,
+      "modelMaeMw": 324.1,
+      "tepcoMaeMw": 158.3,
+      "modelBiasMw": 206.9,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "morning_ramp",
+      "label": "06-10",
+      "hours": 5,
+      "modelMaeMw": 632.1,
+      "tepcoMaeMw": 708.0,
+      "modelBiasMw": 62.5,
+      "verdict": "model_better"
+    },
+    {
+      "code": "daytime",
+      "label": "11-15",
+      "hours": 5,
+      "modelMaeMw": 842.4,
+      "tepcoMaeMw": 700.0,
+      "modelBiasMw": -839.0,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "late_afternoon",
+      "label": "16-18",
+      "hours": 3,
+      "modelMaeMw": 819.3,
+      "tepcoMaeMw": 696.7,
+      "modelBiasMw": -455.3,
+      "verdict": "tepco_better"
+    },
+    {
+      "code": "evening",
+      "label": "19-23",
+      "hours": 4,
+      "modelMaeMw": 1174.7,
+      "tepcoMaeMw": 135.0,
+      "modelBiasMw": 1174.7,
+      "verdict": "tepco_better"
+    }
+  ],
+  "shape": {
+    "transitionHours": 22,
+    "modelDeltaMaeMw": 570.4,
+    "tepcoDeltaMaeMw": 380.5,
+    "maxActualRiseMw": 2220.0,
+    "maxActualDropMw": -1300.0,
+    "maxModelRiseMw": 2239.9,
+    "maxModelDropMw": -2634.8,
+    "largestDeltaMiss": {
+      "fromHour": 17,
+      "toHour": 18,
+      "actualDeltaMw": 50.0,
+      "modelDeltaMw": 1507.9,
+      "tepcoDeltaMw": 80.0,
+      "modelDeltaErrorMw": 1457.9,
+      "tepcoDeltaErrorMw": 30.0,
+      "modelAbsDeltaErrorMw": 1457.9,
+      "tepcoAbsDeltaErrorMw": 30.0
+    },
+    "largeShapeBreaks": []
+  },
+  "topMisses": [
+    {
+      "hour": 11,
+      "actualMw": 32560.0,
+      "modelForecastMw": 30548.3,
+      "tepcoForecastMw": 30540.0,
+      "modelErrorMw": -2011.7,
+      "tepcoErrorMw": -2020.0,
+      "modelAbsErrorMw": 2011.7,
+      "tepcoAbsErrorMw": 2020.0
+    },
+    {
+      "hour": 21,
+      "actualMw": 32150.0,
+      "modelForecastMw": 33667.7,
+      "tepcoForecastMw": 32170.0,
+      "modelErrorMw": 1517.7,
+      "tepcoErrorMw": 20.0,
+      "modelAbsErrorMw": 1517.7,
+      "tepcoAbsErrorMw": 20.0
+    },
+    {
+      "hour": 20,
+      "actualMw": 33150.0,
+      "modelForecastMw": 34666.4,
+      "tepcoForecastMw": 33390.0,
+      "modelErrorMw": 1516.4,
+      "tepcoErrorMw": 240.0,
+      "modelAbsErrorMw": 1516.4,
+      "tepcoAbsErrorMw": 240.0
+    }
+  ],
+  "insights": [
+    {
+      "code": "tepco_closer_overall",
+      "severity": "warning",
+      "title": "TEPCO was closer overall.",
+      "evidence": {
+        "maeGapMw": 254.5,
+        "wapeGapPct": 0.84
+      }
+    },
+    {
+      "code": "daytime_level_underestimated",
+      "severity": "warning",
+      "title": "Daytime demand level was underestimated.",
+      "evidence": {
+        "band": "11-15",
+        "modelBiasMw": -839.0
+      }
+    },
+    {
+      "code": "large_single_hour_miss",
+      "severity": "warning",
+      "title": "One or more hours had a large model error.",
+      "evidence": {
+        "hour": 11,
+        "modelAbsErrorMw": 2011.7
+      }
+    }
+  ]
+}
