@@ -1,33 +1,9 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2027-01-02T06:24:23+09:00",
+  "generatedAt": "2027-01-02T07:31:47+09:00",
   "targetDate": "2027-01-02",
   "snapshots": [
-    {
-      "targetDate": "2027-01-02",
-      "generatedAt": "2027-01-01T08:33:57+09:00",
-      "runType": "intraday",
-      "path": "forecast_snapshots/2027-01-02/2027-01-01T08-33-57-09-00.json",
-      "model": {
-        "name": "lgbm_quantile_q50",
-        "version": "mvp-1",
-        "nWeeks": 12,
-        "contract": "v14-r2-source-robust-day-ahead",
-        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
-      },
-      "peak": {
-        "forecastMw": 34921.5,
-        "at": "2027-01-02T19:00:00+09:00",
-        "interval": {
-          "p95Lower": 31171.5,
-          "p95Upper": 37377.0
-        }
-      },
-      "observedActualHoursAtGeneration": 0,
-      "fallbackActualHoursAtGeneration": 0,
-      "lastObservedActualHour": null
-    },
     {
       "targetDate": "2027-01-02",
       "generatedAt": "2027-01-01T09:33:23+09:00",
@@ -394,6 +370,33 @@
         "interval": {
           "p95Lower": 31087.0,
           "p95Upper": 35882.4
+        }
+      },
+      "observedActualHoursAtGeneration": 6,
+      "fallbackActualHoursAtGeneration": 0,
+      "lastObservedActualHour": 5
+    },
+    {
+      "targetDate": "2027-01-02",
+      "generatedAt": "2027-01-02T07:31:47+09:00",
+      "runType": "etl",
+      "path": "forecast_snapshots/2027-01-02/2027-01-02T07-31-47-09-00.json",
+      "model": {
+        "name": "lgbm_quantile_q50_intraday_residual",
+        "version": "v14-r2-d0-heat-20261122",
+        "nWeeks": 12,
+        "contract": "v14-r2-source-robust-day-ahead",
+        "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
+        "trainingCutoff": "2026-11-22",
+        "tracking": "applied",
+        "newYearPolicy": "a878487d08e65079f831b66dc1aa92cdde1d1664323fb09a458a2c6bcaa4b4ef"
+      },
+      "peak": {
+        "forecastMw": 33986.1,
+        "at": "2027-01-02T20:00:00+09:00",
+        "interval": {
+          "p95Lower": 31035.1,
+          "p95Upper": 35830.5
         }
       },
       "observedActualHoursAtGeneration": 6,
