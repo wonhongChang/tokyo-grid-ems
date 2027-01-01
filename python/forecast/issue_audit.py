@@ -187,7 +187,16 @@ def record(rb, out, native, snap, cfg, weather, times, forecaster=None, *, snaps
         if event:
             if identity != (refit.winter.ARTIFACT if d0 else refit.REFERENCE) or "d1PointPolicy" in native:
                 raise ValueError("event_anchor")
-            add("auto", rows, versions["official"])
+            # Calendar comparisons must keep the unaltered automatic T+W control.
+            if d0 and "newYear" in native.get("d0Refit", {}):
+                from . import d0_newyear
+                rows = curves["TW"]
+                add("auto", rows, versions["official"])
+                versions["official"] += ":" + d0_newyear.POLICY
+                r["newYear"] = native["d0Refit"]["newYear"]
+                d0_newyear.verify_record(r)
+            else:
+                add("auto", rows, versions["official"])
             r["bandBasis"] = "hold_published_widths_for_calendar_and_activity"
             try:
                 values = activity(day, r["tempCFromPrevious01"])

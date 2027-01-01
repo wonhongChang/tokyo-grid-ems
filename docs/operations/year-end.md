@@ -18,7 +18,7 @@ Two earlier winters showed improved average error from the shutdown scenario, bu
 
 | Curve | Interpretation |
 | --- | --- |
-| `official` / `auto` | The published model and its ordinary calendar reference, identical when eligible. |
+| `official` / `auto` | Published forecast and ordinary calendar reference. On eligible [January 2–3 D0 trial](winter-release.md) issues, `official` includes the limited adjustment, while `auto` stays equal to `TW`. The calendar and activity comparisons still use `auto`. |
 | `exception` | Same issue, calendar scenario in the native pipeline. No new law, weekend or measured demand is inferred. Recent reference days, guards and W can change. |
 | `fullClosure` | Jan 4 only, compared with `exception`. Not a separate multi-day carry history. |
 | `NYA` / `NYB` | Frozen activity estimate using hourly temperature and the trailing 24-hour mean; NY-B averages that estimate and `auto`. These and the calendar scenarios translate published bands, not independently calibrated intervals. |
@@ -27,6 +27,8 @@ Two earlier winters showed improved average error from the shutdown scenario, bu
 Exception carries use the previous committed control where available. A cold start is marked in the issue record. Missing inputs, invalid calendars or model failures can remove a comparison, never establish zero error. Do not recreate an issue after observing its target.
 
 ## Reading the automatic evaluation
+
+For the January 2027 trial, read `newYearTrial` by target date. It compares `official` **minus** `TW` in MAE (lower is better) across all matching D0 issues, first and closest. Only use confirmed dates; inspect `nyUnpairedRows`, `nyPairedRows`, `nyEvaluatedIssues`, `nyStoppedIssues` and `nyChangedRows` in daily counts (zero counts may be absent). The denominator includes unchanged and early issues in the approved target windows. The existing calendar comparison has a different scope and comparator order. Never infer a Pages arrival time from a Git timestamp.
 
 The comparison ledger went live on December 22 after 01:46:06 JST (release 708830f084). Earlier same-day snapshots remain in `beforeCapture`, not `missingReceipts`. The clock boundary is fixed independently of the first successful pair. March 1–7 is for delayed confirmations only, not new winter issues.
 

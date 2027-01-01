@@ -24,6 +24,10 @@ def proof(doc, info):
 
 def control(doc):
     """Validate the selected points before unwrapping the checksummed T issue."""
+    if ("newYearPolicy" in doc["model"] or "newYear" in doc["d0Refit"]
+            or "newYearSha256" in doc["d0Refit"]):
+        from . import d0_newyear
+        doc = d0_newyear.control(doc)
     data = doc["d0Refit"]
     info = data["j10"]
     day = moment(data["issuedAt"]).date()

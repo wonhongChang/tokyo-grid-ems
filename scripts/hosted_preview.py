@@ -81,6 +81,9 @@ def comparison_exclusion(record, actual, env, slot):
             return "model_or_interval_mismatch"
     if preview["intervalCalibration"].get("issuedAt") != r["statusAt"]:
         return "issue_mismatch"
+    if ("newYearPreviewUnavailable" in preview
+            or base["model"].get("newYearPolicy") != preview["model"].get("newYearPolicy")):
+        return "new_year_policy_mismatch"
     times = [base["intervalCalibration"]["issuedAt"], before["receivedAt"], r["receivedAt"],
              r["weatherCheckedAt"], r["statusAt"], after["receivedAt"], record["completedAt"]]
     clocks = [datetime.fromisoformat(s) for s in times]

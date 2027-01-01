@@ -3614,7 +3614,7 @@ def _apply_intraday_residual_correction(
     return correction.forecasts, corrected_model_name
 
 
-def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, preserve):
+def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, preserve, *, tracking_times=None):
     """Stage A (H1), B (refit) and optional winter forecasts; publish just one."""
     from python.forecast import d0_refit as refit
 
@@ -3706,6 +3706,14 @@ def _serve_today(out_dir, today, control, cache, config, n_weeks, min_samples, p
                             selected, diagnostics = pair, [detail]
                             if served:
                                 chosen = long_build
+                            elif os.getenv("TGEMS_NY_E"):
+                                try:
+                                    from python.forecast import d0_newyear
+                                    selected, diagnostics[0] = d0_newyear.serve(
+                                        out_dir, pair, detail, cache, config, tracking_times)
+                                except Exception as exc:
+                                    print(f"[WARN] New Year overlay skipped; retaining T+W: {type(exc).__name__}",
+                                          file=sys.stderr)
                         except Exception as exc:
                             failure = type(exc).__name__
                     if failure:
@@ -4172,7 +4180,7 @@ def _run_status_only(
     )
     today_build, today_fc, today_model, today_payload, snapshot_generated_at = _serve_today(
         out_dir, today, today_build, extended_with_actuals, config, n_weeks, min_samples,
-        preserve_observed_forecast_hours)
+        preserve_observed_forecast_hours, tracking_times=tracking_times)
     tomorrow_build = _select_tomorrow_point(tomorrow_build, config, out_dir, tomorrow, snapshot_generated_at)
     tomorrow_fc, tomorrow_model = tomorrow_build.forecasts, tomorrow_build.model_name
     snapshot_run_type = (
@@ -4474,7 +4482,8 @@ def main() -> None:
         same_regime_calibrator,
     )
     today_build, today_fc, today_model, today_payload, snapshot_generated_at = _serve_today(
-        out_dir, today, today_build, extended_with_actuals, config, n_weeks, min_samples, True)
+        out_dir, today, today_build, extended_with_actuals, config, n_weeks, min_samples, True,
+        tracking_times=tracking_times)
     tomorrow_build = _select_tomorrow_point(tomorrow_build, config, out_dir, tomorrow, snapshot_generated_at)
     tomorrow_fc, tomorrow_model = tomorrow_build.forecasts, tomorrow_build.model_name
     snapshot_run_type = "etl"

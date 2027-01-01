@@ -30,6 +30,7 @@ try {
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.sun1h.disabled')) { $env:TGEMS_SUN1H = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-winter.disabled')) { $env:TGEMS_D0_WINTER = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-w.disabled')) { $env:TGEMS_D0_W = '0' }
+        if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.ny-e.disabled')) { $env:TGEMS_NY_E = 'off' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.j10.disabled')) { $env:TGEMS_J10_MODE = 'off' }
         elseif (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.j10.shadow')) { $env:TGEMS_J10_MODE = 'shadow' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.tracking-shadow.disabled')) { $env:TGEMS_TRACK_SHADOW = '0' }
@@ -68,7 +69,7 @@ try {
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "import os,yaml; from python.forecast import d0_refit as d, d0_tracking as w; cfg=yaml.safe_load(open('config.yaml')); d.load(cfg); d.winter.load(cfg); w.load(); print('D0 verified:',d.EDITION,os.getenv('TGEMS_D0_REFIT'),d.winter.EDITION,os.getenv('TGEMS_D0_WINTER'),w.VERSION,os.getenv('TGEMS_D0_W'))"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "import os,yaml; from python.forecast import d0_long as j, issue_audit as a; j.winter.load(yaml.safe_load(open('config.yaml')),long_window=True); assert len(a.activity(a.START,[8]*47))==24; print('Long verified:',j.VERSION,os.getenv('TGEMS_J10_MODE'))"
+        & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "import os,yaml; from python.forecast import d0_long as j, issue_audit as a, d0_newyear as n; j.winter.load(yaml.safe_load(open('config.yaml')),long_window=True); assert len(a.activity(a.START,[8]*47))==24; print('Long verified:',j.VERSION,os.getenv('TGEMS_J10_MODE')); n.load() if os.getenv('TGEMS_NY_E')==n.ENABLE else None; print('New Year D0:',n.VERSION,os.getenv('TGEMS_NY_E'))"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         & docker compose run --rm --no-deps --no-TTY --entrypoint python etl -B -c "import os; from python.forecast import tracking_shadow as s; s.load(); print('Shadow verified:',s.VERSION,os.getenv('TGEMS_TRACK_SHADOW'))"
         exit $LASTEXITCODE

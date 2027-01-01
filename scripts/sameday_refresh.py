@@ -366,6 +366,21 @@ def compute(
             tw.overlay(pred, future, diagnostic)
             pred["model"].update(tracking=mode, trackingPolicy=tracking["policy"])
             diagnostic["tracking"] = dict(policy=tracking["policy"], status=mode)
+            if not prestart_only and artifact == d0_refit.winter.ARTIFACT and mode == "applied":
+                from python.forecast import d0_newyear as ny
+                if ny.enabled(day) and ny.targets(generated):
+                    # Read only regular receipts; no preview is ever a new control.
+                    try:
+                        obs = tw.inputs(read(scratch / "actual" / f), diagnostic, generated)
+                        info = ny.decide(base, generated, issue.isoformat(), obs, cfg, effective)
+                        if info is not None:
+                            new = ny.projected(generated, pred["series"], info)
+                            changed = [h for h in ny.targets(generated) if new[h] != pred["series"][h]]
+                            ny.diagnostic_rows(diagnostic, new, changed)
+                            pred.update(series=new, newYearPreview=info)
+                            pred["model"]["newYearPolicy"] = ny.POLICY
+                    except Exception as exc:
+                        pred["newYearPreviewUnavailable"] = type(exc).__name__
         pred["series"][:first_target] = inc["series"][:first_target]
         pred["intervalCalibration"]["preservedThroughHour"] = generated.hour
         write(scratch / "forecast" / f, pred)

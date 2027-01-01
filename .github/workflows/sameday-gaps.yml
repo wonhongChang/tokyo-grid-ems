@@ -50,6 +50,8 @@ jobs:
         run: pip install -r requirements.txt
       - if: steps.window.outputs.open == 'true'
         id: issue
+        env:
+          TGEMS_NY_E: ${{ (vars.TGEMS_J10_MODE || 'live') == 'live' && (vars.TGEMS_NY_E || 'limited-202701') || 'off' }}
         run: python scripts/hosted_preview.py --base data-wt --out "$RUNNER_TEMP/preview"
       - if: steps.issue.outputs.candidate != ''
         uses: actions/upload-artifact@v4

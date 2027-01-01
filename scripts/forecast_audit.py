@@ -69,13 +69,17 @@ def verify(r, path, day, commit, at, snapshots):
     if key not in snapshots or not re.fullmatch("[a-f0-9]{64}", r["snapshot"]):
         raise ValueError("unmatched issue")
     curves = r["curves"]
-    if (not curves.get("official") or curves.get("auto", curves["official"]) != curves["official"]
+    pilot = "newYear" in r
+    if pilot:
+        from python.forecast import d0_newyear
+        d0_newyear.verify_record(r)
+    if (not curves.get("official") or (not pilot and curves.get("auto", curves["official"]) != curves["official"])
             or not re.fullmatch("[a-f0-9]{64}", r["calendar"]["version"])):
         raise ValueError("invalid comparison")
     if "J10W" in curves:
         served = r["longServed"]
         if (type(served) is not bool or issued.date() != day
-                or curves["official"] != curves["J10W" if served else "TW"]
+                or curves["auto" if pilot else "official"] != curves["J10W" if served else "TW"]
                 or (served and audit.START <= day <= audit.END)):
             raise ValueError("invalid long-model comparison")
     for name, rows in curves.items():
@@ -209,11 +213,14 @@ def milestones(scores, actuals, as_of):
 
 
 def report(root, as_of):
+    from python.forecast import d0_newyear as ny
+
     head, proofs, snapshots = evidence(root)
     ok = set(json.loads((root / ".etl_state.json").read_bytes())["okDates"])
     counts, actuals, receipts, coverage = Counter(), {}, {}, {}
     sunlight = []
     groups, used = defaultdict(list), set()
+    trial = defaultdict(list)
     stop = min(as_of, LAST)
     if audit.START <= as_of+DAY <= audit.END:
         stop += DAY  # Include the previous evening's D-1 receipts, even without truth.
@@ -259,6 +266,20 @@ def report(root, as_of):
                 elif ready < at_hour:
                     targets.append(hour)
             pairs = []
+            if horizon == "D0" and day in ny.LAST:
+                # Keep early and abstaining issues in the denominator. Only score
+                # hours still in the future at the recorded Git availability time.
+                slots = [h for h in targets if 8 <= h <= ny.LAST[day]]
+                if "TW" not in curves:
+                    status["nyUnpairedRows"] += len(slots)
+                else:
+                    status["nyPairedRows"] += len(slots)
+                    status["nyChangedRows"] += sum(curves["official"][h] != curves["TW"][h] for h in slots)
+                    if "newYear" in r:
+                        status["nyEvaluatedIssues"] += 1
+                        status["nyStoppedIssues"] += int(r["newYear"]["halted"])
+                    if actual:
+                        trial[str(day)].extend((day, h, t, actual[h], curves) for h in slots)
             if event:
                 pairs.extend([("official", "auto"), ("auto", "exception"),
                               ("auto", "NYA"), ("auto", "NYB")])
@@ -303,6 +324,7 @@ def report(root, as_of):
     except Exception as exc:
         sun = {"unavailable": type(exc).__name__}
     return dict(asOf=str(as_of), dataSha=head, origins=receipts, counts=dict(counts), coverage=coverage,
+                newYearTrial={d: summarize(items, "TW", "official") for d, items in trial.items() if items},
                 sunshine=sun,
                 captureFrom=ACTIVATION.isoformat(), beforeCapture=earlier, missingReceipts=missing,
                 confirmed=demand(actuals), scores=scores,

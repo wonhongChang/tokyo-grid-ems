@@ -14,7 +14,7 @@ On **Today**, the blue line is the production model’s forecast (the **Champion
 
 *December 12, 2026 (JST), when SD-H1-P50 was the next-hour model. The forecast for average demand from 14:00 to 15:00 was issued at 13:29 and confirmed online at 13:33. The chart uses GW and the issue history uses MW (1 GW = 1,000 MW).*
 
-The **same-day forecast** (D0) conditionally uses [J10+W](docs/en/model-operations-spec.md) from December 22, 2026 through February 28, 2027 (JST). J10 is a winter LightGBM model trained on ten years of data. Its predecessor T+W runs alongside it and remains the public forecast from December 28 through January 8. The day-ahead model (D-1) is unchanged.
+The **same-day forecast** (D0) conditionally uses [J10+W](docs/en/model-operations-spec.md) from December 22, 2026 through February 28, 2027 (JST). J10 is a winter LightGBM model trained on ten years of data. Its predecessor T+W runs alongside it and is the baseline from December 28 through January 8. A [limited trial](docs/en/model-operations-spec.md) can adjust future hours starting at 08:00–19:00 on January 2 and 08:00–11:00 on January 3, 2027, subject to measured demand. The day-ahead model (D-1) is unchanged.
 
 W uses the last three completed hours of demand to update the next few hours. It cannot anticipate a cold morning before those readings arrive. Five-minute tracking across the full curve (T+W+S) remains a separate, unpublished comparison.
 
