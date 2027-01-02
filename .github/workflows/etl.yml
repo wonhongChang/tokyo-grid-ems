@@ -41,6 +41,7 @@ jobs:
       TGEMS_J10_MODE: ${{ vars.TGEMS_J10_MODE || 'live' }}
       TGEMS_NY_E: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_NY_E || 'limited-202701') || 'off' }}
       TGEMS_NY_EARLY: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_NY_EARLY || 'jan03-early-v1') || 'off' }}
+      TGEMS_NY_REBOUND: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_NY_REBOUND || 'jan03-rebound-v1') || 'off' }}
       TGEMS_TRACK_SHADOW: ${{ vars.TGEMS_TRACK_SHADOW }}
       TGEMS_INNOVATION: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_INNOVATION || '1') == '1' && '1' || '0' }}
       TGEMS_H1_SETTING_JSON: ${{ toJSON(vars.TGEMS_H1_ISSUE) }}

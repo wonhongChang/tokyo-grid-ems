@@ -246,6 +246,8 @@ def report(root, as_of):
     groups, used = defaultdict(list), set()
     trial = defaultdict(list)
     early_trial = defaultdict(list)
+    early_e = defaultdict(list)
+    rebound = defaultdict(lambda: defaultdict(list))
     morning = {}
     stop = min(as_of, LAST)
     if audit.START <= as_of+DAY <= audit.END:
@@ -295,28 +297,45 @@ def report(root, as_of):
             pairs = []
             if horizon == "D0" and day in ny.LAST:
                 morning_issues.append((t, ready, blob["sha256"], curves))
+                event_info = r.get("newYear")
+                is_rebound = event_info is not None and event_info["policy"] == ny.REBOUND_POLICY
+                original = event_info["parent"] if is_rebound else event_info
                 # Keep early and abstaining issues in the denominator. Only score
                 # hours still in the future at the recorded Git availability time.
                 if day == ny.EARLY_DAY:
                     early = [h for h in targets if h in ny.EARLY_HOURS]
                     if "TW" not in curves:
                         status["nyEarlyUnpairedRows"] += len(early)
+                        status["nyReboundUnpairedRows"] += sum(h in ny.rebound.RAMPS for h in targets)
                     else:
+                        before = ny.before_rebound(t, curves["TW"], event_info)
+                        aligned = {**curves, "beforeRebound": before}
+                        if is_rebound:
+                            status["nyReboundEvaluatedIssues"] += 1
+                            status["nyReboundStoppedIssues"] += int(event_info["halted"])
+                        for label, hours in (("morning", ny.rebound.MORNING), ("afternoon", ny.rebound.AFTERNOON)):
+                            for h in targets:
+                                if h in hours:
+                                    status["nyReboundPairedRows"] += 1
+                                    status["nyReboundChangedRows"] += int(curves["official"][h] != before[h])
+                                    if actual:
+                                        rebound[str(day)][label].append((day, h, t, actual[h], aligned))
                         status["nyEarlyPairedRows"] += len(early)
                         status["nyEarlyChangedRows"] += sum(curves["official"][h] != curves["TW"][h] for h in early)
-                        if r.get("newYear", {}).get("policy") == ny.EARLY_POLICY:
+                        if original and original["policy"] == ny.EARLY_POLICY:
                             status["nyEarlyEvaluatedIssues"] += 1
                         if actual:
                             early_trial[str(day)].extend((day, h, t, actual[h], curves) for h in early)
+                            early_e[str(day)].extend((day, h, t, actual[h], aligned) for h in early)
                 slots = [h for h in targets if 8 <= h <= ny.LAST[day]]
                 if "TW" not in curves:
                     status["nyUnpairedRows"] += len(slots)
                 else:
                     status["nyPairedRows"] += len(slots)
                     status["nyChangedRows"] += sum(curves["official"][h] != curves["TW"][h] for h in slots)
-                    if "newYear" in r:
+                    if original:
                         status["nyEvaluatedIssues"] += 1
-                        status["nyStoppedIssues"] += int(r["newYear"]["halted"])
+                        status["nyStoppedIssues"] += int(original["halted"])
                     if actual:
                         trial[str(day)].extend((day, h, t, actual[h], curves) for h in slots)
             if event:
@@ -367,6 +386,9 @@ def report(root, as_of):
     return dict(asOf=str(as_of), dataSha=head, origins=receipts, counts=dict(counts), coverage=coverage,
                 newYearTrial={d: summarize(items, "TW", "official") for d, items in trial.items() if items},
                 newYearEarlyTrial={d: summarize(items, "TW", "official") for d, items in early_trial.items() if items},
+                newYearEarlyEOnly={d: summarize(items, "TW", "beforeRebound") for d, items in early_e.items() if items},
+                newYearReboundTrial={d: {s: summarize(v, "beforeRebound", "official")
+                                          for s, v in sections.items()} for d, sections in rebound.items()},
                 newYearMorning=morning,
                 sunshine=sun,
                 captureFrom=ACTIVATION.isoformat(), beforeCapture=earlier, missingReceipts=missing,

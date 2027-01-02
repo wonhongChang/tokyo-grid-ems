@@ -53,6 +53,7 @@ jobs:
         env:
           TGEMS_NY_E: ${{ (vars.TGEMS_J10_MODE || 'live') == 'live' && (vars.TGEMS_NY_E || 'limited-202701') || 'off' }}
           TGEMS_NY_EARLY: ${{ vars.TGEMS_NY_EARLY || 'jan03-early-v1' }}
+          TGEMS_NY_REBOUND: ${{ github.ref == 'refs/heads/main' && (vars.TGEMS_NY_REBOUND || 'jan03-rebound-v1') || 'off' }}
         run: python scripts/hosted_preview.py --base data-wt --out "$RUNNER_TEMP/preview"
       - if: steps.issue.outputs.candidate != ''
         uses: actions/upload-artifact@v4

@@ -368,7 +368,7 @@ def compute(
             diagnostic["tracking"] = dict(policy=tracking["policy"], status=mode)
             if not prestart_only and artifact == d0_refit.winter.ARTIFACT and mode == "applied":
                 from python.forecast import d0_newyear as ny
-                if ny.enabled(day) and ny.targets(generated):
+                if ny.enabled(day) and (ny.targets(generated) or ny.rebound_enabled(generated)):
                     # Read only regular receipts; no preview is ever a new control.
                     try:
                         obs = tw.inputs(read(scratch / "actual" / f), diagnostic, generated)

@@ -32,6 +32,7 @@ try {
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.d0-w.disabled')) { $env:TGEMS_D0_W = '0' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.ny-e.disabled')) { $env:TGEMS_NY_E = 'off' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.ny-early.disabled')) { $env:TGEMS_NY_EARLY = 'off' }
+        if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.ny-rebound.disabled')) { $env:TGEMS_NY_REBOUND = 'off' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.j10.disabled')) { $env:TGEMS_J10_MODE = 'off' }
         elseif (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.j10.shadow')) { $env:TGEMS_J10_MODE = 'shadow' }
         if (Test-Path -LiteralPath (Join-Path $operations 'data/raw/.tracking-shadow.disabled')) { $env:TGEMS_TRACK_SHADOW = '0' }
