@@ -1,35 +1,9 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2027-01-02T21:27:53+09:00",
+  "generatedAt": "2027-01-02T23:54:12+09:00",
   "targetDate": "2027-01-02",
   "snapshots": [
-    {
-      "targetDate": "2027-01-02",
-      "generatedAt": "2027-01-02T01:26:03+09:00",
-      "runType": "intraday",
-      "path": "forecast_snapshots/2027-01-02/2027-01-02T01-26-03-09-00.json",
-      "model": {
-        "name": "lgbm_quantile_q50_intraday_residual",
-        "version": "v14-r2-d0-heat-20261122",
-        "nWeeks": 12,
-        "contract": "v14-r2-source-robust-day-ahead",
-        "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
-        "trainingCutoff": "2026-11-22",
-        "tracking": "missing_completed_hours"
-      },
-      "peak": {
-        "forecastMw": 34022.9,
-        "at": "2027-01-02T20:00:00+09:00",
-        "interval": {
-          "p95Lower": 31057.5,
-          "p95Upper": 35876.3
-        }
-      },
-      "observedActualHoursAtGeneration": 1,
-      "fallbackActualHoursAtGeneration": 0,
-      "lastObservedActualHour": 0
-    },
     {
       "targetDate": "2027-01-02",
       "generatedAt": "2027-01-02T03:27:15+09:00",
@@ -431,6 +405,32 @@
       "observedActualHoursAtGeneration": 21,
       "fallbackActualHoursAtGeneration": 0,
       "lastObservedActualHour": 20
+    },
+    {
+      "targetDate": "2027-01-02",
+      "generatedAt": "2027-01-02T23:54:12+09:00",
+      "runType": "intraday",
+      "path": "forecast_snapshots/2027-01-02/2027-01-02T23-54-12-09-00.json",
+      "model": {
+        "name": "lgbm_quantile_q50_intraday_residual",
+        "version": "v14-r2-d0-heat-20261122",
+        "nWeeks": 12,
+        "contract": "v14-r2-source-robust-day-ahead",
+        "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
+        "trainingCutoff": "2026-11-22",
+        "tracking": "end_of_day"
+      },
+      "peak": {
+        "forecastMw": 34731.6,
+        "at": "2027-01-02T19:00:00+09:00",
+        "interval": {
+          "p95Lower": 30981.6,
+          "p95Upper": 37350.6
+        }
+      },
+      "observedActualHoursAtGeneration": 23,
+      "fallbackActualHoursAtGeneration": 1,
+      "lastObservedActualHour": 22
     }
   ]
 }

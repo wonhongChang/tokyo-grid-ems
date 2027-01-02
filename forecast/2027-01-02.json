@@ -9,7 +9,7 @@
     "contract": "v14-r2-source-robust-day-ahead",
     "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
     "trainingCutoff": "2026-11-22",
-    "tracking": "applied"
+    "tracking": "end_of_day"
   },
   "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
   "peak": {
@@ -207,11 +207,11 @@
     },
     {
       "ts": "2027-01-02T23:00:00+09:00",
-      "forecastMw": 30672.8,
-      "p95LowerMw": 27155.9,
-      "p95UpperMw": 32870.9,
-      "p99LowerMw": 23639.0,
-      "p99UpperMw": 35069.0
+      "forecastMw": 30830.0,
+      "p95LowerMw": 27834.4,
+      "p95UpperMw": 32702.3,
+      "p99LowerMw": 24838.8,
+      "p99UpperMw": 34574.6
     }
   ],
   "intervalCalibration": {
@@ -219,7 +219,7 @@
     "availability": "insufficient_history",
     "method": "lead_aware_conformal_target_width",
     "source": "finalized_actual_vs_issued_forecast",
-    "issuedAt": "2027-01-02T21:27:53+09:00",
+    "issuedAt": "2027-01-02T23:54:12+09:00",
     "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
     "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
     "floorsMwByTimeBand": {},
@@ -603,40 +603,38 @@
           "application": "native_fallback"
         },
         "22": {
-          "leadBand": "0_2h",
+          "leadBand": null,
           "timeBand": "evening",
           "groups": {
             "same_regime": {
-              "samples": 25,
-              "days": 5,
-              "quantileMw": 4898.3
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             },
             "all_regime": {
-              "samples": 95,
-              "days": 19,
-              "quantileMw": 2572.9
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             }
           },
-          "application": "native_fallback_cap_exceeded",
-          "requiredHalfWidthMw": 5143.2
+          "application": "native_fallback"
         },
         "23": {
-          "leadBand": "0_2h",
+          "leadBand": null,
           "timeBand": "evening",
           "groups": {
             "same_regime": {
-              "samples": 25,
-              "days": 5,
-              "quantileMw": 4898.3
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             },
             "all_regime": {
-              "samples": 95,
-              "days": 19,
-              "quantileMw": 2572.9
+              "samples": 0,
+              "days": 0,
+              "quantileMw": null
             }
           },
-          "application": "native_fallback_cap_exceeded",
-          "requiredHalfWidthMw": 5143.2
+          "application": "native_fallback"
         }
       }
     },
@@ -672,12 +670,14 @@
       17,
       18,
       19,
-      20
+      20,
+      21,
+      22
     ]
   },
   "d0Refit": {
     "version": "v14-r2-d0-heat-20261122",
-    "issuedAt": "2027-01-02T21:27:53+09:00",
+    "issuedAt": "2027-01-02T23:54:12+09:00",
     "referenceSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3",
     "referenceSeries": [
       {
@@ -866,11 +866,11 @@
       },
       {
         "ts": "2027-01-02T23:00:00+09:00",
-        "forecastMw": 31925.5,
-        "p95LowerMw": 29281.3,
-        "p95UpperMw": 33578.1,
-        "p99LowerMw": 26637.1,
-        "p99UpperMw": 35230.7
+        "forecastMw": 31275.9,
+        "p95LowerMw": 28631.7,
+        "p95UpperMw": 32928.5,
+        "p99LowerMw": 25987.5,
+        "p99UpperMw": 34581.1
       }
     ],
     "preservedHours": [
@@ -894,9 +894,11 @@
       17,
       18,
       19,
-      20
+      20,
+      21,
+      22
     ],
-    "comparisonSha256": "99d132ca2e997800bb15e9ad25c099368b07353f39b428d69dc3b3b12640e3ef",
+    "comparisonSha256": "a0a503d2c6cd36b647fedfb51ed95c00e6a82de3d982d21e3d42b4cd34726665",
     "baselineSha256": "b49443e66c1dcc5517aa2a1f33d0f8a860c5f4ec7dfe3811c9727e3d3c555f27",
     "baselineSeries": [
       {
@@ -1085,18 +1087,18 @@
       },
       {
         "ts": "2027-01-02T23:00:00+09:00",
-        "forecastMw": 31269.0,
-        "p95LowerMw": 28624.8,
-        "p95UpperMw": 32921.6,
-        "p99LowerMw": 25980.6,
-        "p99UpperMw": 34574.2
+        "forecastMw": 30983.7,
+        "p95LowerMw": 28339.5,
+        "p95UpperMw": 32636.3,
+        "p99LowerMw": 25695.3,
+        "p99UpperMw": 34288.9
       }
     ],
     "tracking": {
       "policy": "b66b48a4a490ca28721f1d032b0579ac96559b334f35e7108a585580df6c35bc",
       "artifact": "bf45366199d98c3832ef29f604ceff7d1dc8af39efdacf4f4c739d4dc2876b96",
       "version": "T+W/1",
-      "status": "applied",
+      "status": "end_of_day",
       "winterSeries": [
         {
           "ts": "2027-01-02T00:00:00+09:00",
@@ -1284,22 +1286,22 @@
         },
         {
           "ts": "2027-01-02T23:00:00+09:00",
-          "forecastMw": 30748.0,
-          "p95LowerMw": 27231.1,
-          "p95UpperMw": 32946.1,
-          "p99LowerMw": 23714.2,
-          "p99UpperMw": 35144.2
+          "forecastMw": 30830.0,
+          "p95LowerMw": 27834.4,
+          "p95UpperMw": 32702.3,
+          "p99LowerMw": 24838.8,
+          "p99UpperMw": 34574.6
         }
       ]
     },
-    "trackingSha256": "75a4edbab592501268b0f46ace8ff8a28a40bacd825835aa40f4606d13c33c6d",
+    "trackingSha256": "64f99a66c36974e1d47252125a8a1805e5e19786831b149947d52bc03d8fe171",
     "j10": {
       "policy": "8f84bb050722de1ccf86b56895c31e0076a59ca1d92e104e7ba58c89b1913ad3",
       "artifact": "e7cfc9dd8fc42b336070426d6eaabe11993fd6db6a871a2f47c16dbf80070f06",
       "version": "J10+W/1",
       "served": false,
-      "status": "applied",
-      "interval": "ok",
+      "status": "end_of_day",
+      "interval": "insufficient_history",
       "twModel": {
         "name": "lgbm_quantile_q50_intraday_residual",
         "version": "v14-r2-d0-heat-20261122",
@@ -1307,7 +1309,7 @@
         "contract": "v14-r2-source-robust-day-ahead",
         "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
         "trainingCutoff": "2026-11-22",
-        "tracking": "applied"
+        "tracking": "end_of_day"
       },
       "twSeries": [
         {
@@ -1496,11 +1498,11 @@
         },
         {
           "ts": "2027-01-02T23:00:00+09:00",
-          "forecastMw": 30672.8,
-          "p95LowerMw": 27155.9,
-          "p95UpperMw": 32870.9,
-          "p99LowerMw": 23639.0,
-          "p99UpperMw": 35069.0
+          "forecastMw": 30830.0,
+          "p95LowerMw": 27834.4,
+          "p95UpperMw": 32702.3,
+          "p99LowerMw": 24838.8,
+          "p99UpperMw": 34574.6
         }
       ],
       "twMetadata": {
@@ -1517,7 +1519,7 @@
           "availability": "insufficient_history",
           "method": "lead_aware_conformal_target_width",
           "source": "finalized_actual_vs_issued_forecast",
-          "issuedAt": "2027-01-02T21:27:53+09:00",
+          "issuedAt": "2027-01-02T23:54:12+09:00",
           "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
           "servingPolicyFingerprint": "ba4d14312e56659c46a87b8e9c13750b51e93334dcb59661b8d37e6f2d0647bc",
           "floorsMwByTimeBand": {},
@@ -1901,40 +1903,38 @@
                 "application": "native_fallback"
               },
               "22": {
-                "leadBand": "0_2h",
+                "leadBand": null,
                 "timeBand": "evening",
                 "groups": {
                   "same_regime": {
-                    "samples": 25,
-                    "days": 5,
-                    "quantileMw": 4898.3
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
                   },
                   "all_regime": {
-                    "samples": 95,
-                    "days": 19,
-                    "quantileMw": 2572.9
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
                   }
                 },
-                "application": "native_fallback_cap_exceeded",
-                "requiredHalfWidthMw": 5143.2
+                "application": "native_fallback"
               },
               "23": {
-                "leadBand": "0_2h",
+                "leadBand": null,
                 "timeBand": "evening",
                 "groups": {
                   "same_regime": {
-                    "samples": 25,
-                    "days": 5,
-                    "quantileMw": 4898.3
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
                   },
                   "all_regime": {
-                    "samples": 95,
-                    "days": 19,
-                    "quantileMw": 2572.9
+                    "samples": 0,
+                    "days": 0,
+                    "quantileMw": null
                   }
                 },
-                "application": "native_fallback_cap_exceeded",
-                "requiredHalfWidthMw": 5143.2
+                "application": "native_fallback"
               }
             }
           },
@@ -1970,7 +1970,9 @@
             17,
             18,
             19,
-            20
+            20,
+            21,
+            22
           ]
         }
       },
@@ -1997,8 +1999,8 @@
         34172.6,
         34225.3,
         33693.3,
-        32193.8,
-        30647.2
+        32166.0,
+        30699.9
       ],
       "twPre": [
         27716.3,
@@ -2023,8 +2025,8 @@
         34172.6,
         34225.3,
         33693.3,
-        32193.8,
-        30647.2
+        32166.0,
+        30699.9
       ],
       "twPost": [
         27716.3,
@@ -2048,9 +2050,9 @@
         32936.8,
         34172.6,
         34225.3,
-        33812.4,
-        32303.3,
-        30748.0
+        33693.3,
+        32166.0,
+        30830.0
       ],
       "unissued": [],
       "preW": [
@@ -2240,11 +2242,11 @@
         },
         {
           "ts": "2027-01-02T23:00:00+09:00",
-          "forecastMw": 30994.9,
-          "p95LowerMw": 29146.5,
-          "p95UpperMw": 32843.3,
-          "p99LowerMw": 27298.1,
-          "p99UpperMw": 34691.7
+          "forecastMw": 30830.0,
+          "p95LowerMw": 28162.2,
+          "p95UpperMw": 32497.4,
+          "p99LowerMw": 25494.4,
+          "p99UpperMw": 34164.8
         }
       ],
       "longSeries": [
@@ -2418,30 +2420,30 @@
         },
         {
           "ts": "2027-01-02T21:00:00+09:00",
-          "forecastMw": 34115.2,
-          "p95LowerMw": 30434.4,
-          "p95UpperMw": 36604.9,
-          "p99LowerMw": 26753.7,
-          "p99UpperMw": 39094.7
+          "forecastMw": 33812.4,
+          "p95LowerMw": 30784.4,
+          "p95UpperMw": 35704.9,
+          "p99LowerMw": 27756.4,
+          "p99UpperMw": 37597.4
         },
         {
           "ts": "2027-01-02T22:00:00+09:00",
-          "forecastMw": 32102.6,
-          "p95LowerMw": 30254.2,
-          "p95UpperMw": 33951.0,
-          "p99LowerMw": 28405.8,
-          "p99UpperMw": 35799.4
+          "forecastMw": 32174.5,
+          "p95LowerMw": 28424.5,
+          "p95UpperMw": 34579.8,
+          "p99LowerMw": 24674.5,
+          "p99UpperMw": 36985.0
         },
         {
           "ts": "2027-01-02T23:00:00+09:00",
-          "forecastMw": 30847.1,
-          "p95LowerMw": 28998.7,
-          "p95UpperMw": 32695.5,
-          "p99LowerMw": 27150.3,
-          "p99UpperMw": 34543.9
+          "forecastMw": 30830.0,
+          "p95LowerMw": 28162.2,
+          "p95UpperMw": 32497.4,
+          "p99LowerMw": 25494.4,
+          "p99UpperMw": 34164.8
         }
       ]
     },
-    "longSha256": "b0234deb0c39576eb4c8f0ba8f5ff02983788d6dc19ac68fa7af3d19f8c5faa9"
+    "longSha256": "905895f820910bf79e1f8718fea9195241e75233dca7497a6b1ed3ba03214190"
   }
 }
