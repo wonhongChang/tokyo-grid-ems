@@ -1,33 +1,9 @@
 {
   "schemaVersion": "1.0.0",
   "timezone": "Asia/Tokyo",
-  "generatedAt": "2027-01-03T03:26:23+09:00",
+  "generatedAt": "2027-01-03T05:25:38+09:00",
   "targetDate": "2027-01-03",
   "snapshots": [
-    {
-      "targetDate": "2027-01-03",
-      "generatedAt": "2027-01-02T07:31:47+09:00",
-      "runType": "etl",
-      "path": "forecast_snapshots/2027-01-03/2027-01-02T07-31-47-09-00.json",
-      "model": {
-        "name": "lgbm_quantile_q50",
-        "version": "mvp-1",
-        "nWeeks": 12,
-        "contract": "v14-r2-source-robust-day-ahead",
-        "artifactSha256": "c2914b699dc306c61c6eb8f777d99fdebf1f7336dbf83bd01d851156e8b0cdd3"
-      },
-      "peak": {
-        "forecastMw": 36616.2,
-        "at": "2027-01-03T19:00:00+09:00",
-        "interval": {
-          "p95Lower": 33719.0,
-          "p95Upper": 38427.1
-        }
-      },
-      "observedActualHoursAtGeneration": 0,
-      "fallbackActualHoursAtGeneration": 0,
-      "lastObservedActualHour": null
-    },
     {
       "targetDate": "2027-01-03",
       "generatedAt": "2027-01-02T07:54:59+09:00",
@@ -394,6 +370,33 @@
       "observedActualHoursAtGeneration": 3,
       "fallbackActualHoursAtGeneration": 0,
       "lastObservedActualHour": 2
+    },
+    {
+      "targetDate": "2027-01-03",
+      "generatedAt": "2027-01-03T05:25:38+09:00",
+      "runType": "intraday",
+      "path": "forecast_snapshots/2027-01-03/2027-01-03T05-25-38-09-00.json",
+      "model": {
+        "name": "lgbm_quantile_q50_intraday_residual",
+        "version": "v14-r2-d0-heat-20261122",
+        "nWeeks": 12,
+        "contract": "v14-r2-source-robust-day-ahead",
+        "artifactSha256": "0acd60c5520a8d81c2b7c99d7a2a5a85fd6404596459109887c57cecf0b8f31b",
+        "trainingCutoff": "2026-11-22",
+        "tracking": "applied",
+        "newYearPolicy": "2ec62dd5aaab0be9b56c11d69ce4e36e6ed308b0135adafe9d46df4d0eec1fb7"
+      },
+      "peak": {
+        "forecastMw": 35853.0,
+        "at": "2027-01-03T20:00:00+09:00",
+        "interval": {
+          "p95Lower": 32255.4,
+          "p95Upper": 38101.5
+        }
+      },
+      "observedActualHoursAtGeneration": 5,
+      "fallbackActualHoursAtGeneration": 0,
+      "lastObservedActualHour": 4
     }
   ]
 }
