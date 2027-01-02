@@ -212,6 +212,30 @@ def milestones(scores, actuals, as_of):
     return result
 
 
+def morning_vintages(day, issues, actual):
+    """Latest verified D0 before each start vs the last ledger curve, not page-view times."""
+    if not issues:
+        return []
+    ordered = sorted(issues, key=lambda item: item[0])
+    last = ordered[-1]
+    rows = []
+    for hour in range(5, 10):
+        start = datetime.combine(day, datetime.min.time(), JST).replace(hour=hour)
+        before = next((issue for issue in reversed(ordered) if issue[1] < start), None)
+        if before is None:
+            continue
+        issued, ready, key, curves = before
+        forecast = curves["official"][hour]["forecastMw"]
+        row = dict(hour=hour, issuedAt=issued.isoformat(), readyAt=ready.isoformat(), receipt=key,
+                   preStartMw=forecast, twMw=curves["TW"][hour]["forecastMw"] if "TW" in curves else None)
+        if last[0] >= start:
+            row.update(lastLedgerMw=last[3]["official"][hour]["forecastMw"], lastReceipt=last[2])
+        if actual:
+            row.update(actualMw=actual[hour], preStartErrorMw=round(forecast-actual[hour], 1))
+        rows.append(row)
+    return rows
+
+
 def report(root, as_of):
     from python.forecast import d0_newyear as ny
 
@@ -221,6 +245,8 @@ def report(root, as_of):
     sunlight = []
     groups, used = defaultdict(list), set()
     trial = defaultdict(list)
+    early_trial = defaultdict(list)
+    morning = {}
     stop = min(as_of, LAST)
     if audit.START <= as_of+DAY <= audit.END:
         stop += DAY  # Include the previous evening's D-1 receipts, even without truth.
@@ -231,6 +257,7 @@ def report(root, as_of):
         if actual:
             actuals[day] = actual
         status = Counter()
+        morning_issues = []
         for path in sorted((root / audit.ROOT / str(day)).glob("*.json")):
             proof = proofs.get(path.relative_to(root).as_posix())
             if not proof:
@@ -267,8 +294,20 @@ def report(root, as_of):
                     targets.append(hour)
             pairs = []
             if horizon == "D0" and day in ny.LAST:
+                morning_issues.append((t, ready, blob["sha256"], curves))
                 # Keep early and abstaining issues in the denominator. Only score
                 # hours still in the future at the recorded Git availability time.
+                if day == ny.EARLY_DAY:
+                    early = [h for h in targets if h in ny.EARLY_HOURS]
+                    if "TW" not in curves:
+                        status["nyEarlyUnpairedRows"] += len(early)
+                    else:
+                        status["nyEarlyPairedRows"] += len(early)
+                        status["nyEarlyChangedRows"] += sum(curves["official"][h] != curves["TW"][h] for h in early)
+                        if r.get("newYear", {}).get("policy") == ny.EARLY_POLICY:
+                            status["nyEarlyEvaluatedIssues"] += 1
+                        if actual:
+                            early_trial[str(day)].extend((day, h, t, actual[h], curves) for h in early)
                 slots = [h for h in targets if 8 <= h <= ny.LAST[day]]
                 if "TW" not in curves:
                     status["nyUnpairedRows"] += len(slots)
@@ -298,6 +337,8 @@ def report(root, as_of):
                 version = (horizon, base, candidate, r["versions"][base], r["versions"][candidate],
                            r["calendar"]["version"], active)
                 groups[version].extend((day, h, t, actual[h], curves) for h in targets)
+        if morning_issues:
+            morning[str(day)] = morning_vintages(day, morning_issues, actual)
         coverage[str(day)] = dict(confirmed=bool(actual), counts=dict(status))
         counts.update(status)
     missing, earlier = [], []
@@ -325,6 +366,8 @@ def report(root, as_of):
         sun = {"unavailable": type(exc).__name__}
     return dict(asOf=str(as_of), dataSha=head, origins=receipts, counts=dict(counts), coverage=coverage,
                 newYearTrial={d: summarize(items, "TW", "official") for d, items in trial.items() if items},
+                newYearEarlyTrial={d: summarize(items, "TW", "official") for d, items in early_trial.items() if items},
+                newYearMorning=morning,
                 sunshine=sun,
                 captureFrom=ACTIVATION.isoformat(), beforeCapture=earlier, missingReceipts=missing,
                 confirmed=demand(actuals), scores=scores,

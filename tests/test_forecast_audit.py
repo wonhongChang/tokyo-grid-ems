@@ -91,6 +91,34 @@ def test_attested_issues_and_confirmed_scores(tmp_path):
         ev.evidence(tmp_path)
 
 
+def test_jan03_prestart_has_its_own_denominator(tmp_path):
+    day = date(2027, 1, 3)
+    zero = datetime(2027, 1, 3, tzinfo=ev.JST)
+    git(tmp_path, "init", "-q")
+    save(tmp_path / ".etl_state.json", {"okDates":[]})
+    for hour, delay in ((3, 2), (5, 2), (6, 40), (8, 2)):
+        t = zero.replace(hour=hour, minute=20)
+        issue(tmp_path, day, t, t + timedelta(minutes=delay))
+    r = ev.report(tmp_path, day)
+    assert not r["newYearEarlyTrial"] and not r["newYearTrial"]
+    rows = r["newYearMorning"][str(day)]
+    assert [row["hour"] for row in rows] == list(range(5, 10))
+    assert all("actualMw" not in row for row in rows)
+    # 06:20 entered Git at 07:00, too late for 07:00 but valid for 08:00.
+    assert [row["issuedAt"][11:16] for row in rows] == ["03:20", "05:20", "05:20", "06:20", "08:20"]
+    assert rows[0]["lastReceipt"] == rows[-1]["receipt"] and "lastLedgerMw" not in rows[-1]
+    save(tmp_path/".etl_state.json", {"okDates":[str(day)]})
+    save(tmp_path/"actual"/f"{day}.json", dict(date=str(day), availability="ok", series=[
+        dict(ts=f"{day}T{h:02}:00:00+09:00", actualMw=32300, actualSource="observed") for h in range(24)]))
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "synthetic actual", at=zero+ev.DAY)
+    r = ev.report(tmp_path, day+ev.DAY)
+    early = r["newYearEarlyTrial"][str(day)]
+    assert early["all"]["rows"] == 4 and early["closest"]["rows"] == 2
+    assert r["newYearTrial"][str(day)]["all"]["rows"] == 15
+    assert r["newYearMorning"][str(day)][2]["preStartErrorMw"] == -200
+
+
 def test_deployment_boundary_does_not_mask_real_losses(tmp_path):
     git(tmp_path, "init", "-q")
     save(tmp_path / ".etl_state.json", {"okDates":[]})

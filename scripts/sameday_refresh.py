@@ -375,10 +375,10 @@ def compute(
                         info = ny.decide(base, generated, issue.isoformat(), obs, cfg, effective)
                         if info is not None:
                             new = ny.projected(generated, pred["series"], info)
-                            changed = [h for h in ny.targets(generated) if new[h] != pred["series"][h]]
+                            changed = [h for h in ny.targets(generated, info["policy"]) if new[h] != pred["series"][h]]
                             ny.diagnostic_rows(diagnostic, new, changed)
                             pred.update(series=new, newYearPreview=info)
-                            pred["model"]["newYearPolicy"] = ny.POLICY
+                            pred["model"]["newYearPolicy"] = info["policy"]
                     except Exception as exc:
                         pred["newYearPreviewUnavailable"] = type(exc).__name__
         pred["series"][:first_target] = inc["series"][:first_target]

@@ -28,14 +28,30 @@ ARTIFACT = "144bc2e84dc47079517917b5f6446fd2204265488644539ced6917707347ecb5"
 BASE = winter.ARTIFACT + ":" + tw.W
 POLICY = digest([VERSION, ARTIFACT, tw.POLICY, [[str(d), 8, h] for d, h in LAST.items()],
                  "sealed-prestart:3:median/2:Kraw/4:cap500:closest3-stop100"])
+EARLY_DAY = date(2027, 1, 3)
+EARLY_ENABLE = "jan03-early-v1"
+EARLY_HOURS = (6, 7)
+EARLY_POLICY = digest([POLICY, EARLY_ENABLE, str(EARLY_DAY), list(EARLY_HOURS),
+                       "issue:05-06:prestart:separate-from-08-stop"])
 
 
 def enabled(day):
     return day in LAST and os.getenv("TGEMS_NY_E") == ENABLE
 
 
-def targets(t):
-    return range(max(8, t.hour + 1), LAST.get(t.date(), -1) + 1)
+def early_window(t):
+    return t.date() == EARLY_DAY and t.hour in (5, 6)
+
+
+def targets(t, policy=POLICY):
+    # Replay uses the sealed policy, never the current switches.
+    if policy == EARLY_POLICY and early_window(t):
+        start = EARLY_HOURS[0]
+    elif policy == POLICY:
+        start = 8
+    else:
+        raise ValueError("ny_scope")
+    return range(max(start, t.hour + 1), LAST.get(t.date(), -1) + 1)
 
 
 @lru_cache(maxsize=1)
@@ -118,8 +134,8 @@ def projected(t, baseline, info):
     """Reconstruct every permitted point and band, including unmodified slots."""
     cutoff = moment(info["cutoff"])
     latest = info["lastObserved"]
-    slots = targets(t)
-    if (not slots or info["version"] != VERSION or info["policy"] != POLICY
+    slots = targets(t, info["policy"])
+    if (not slots or info["version"] != VERSION
             or info["artifact"] != ARTIFACT or info["issuedAt"] != t.isoformat()
             or cutoff.date() != t.date() or not 0 <= (t-cutoff).total_seconds() <= 180
             or type(latest) is not int or not max(3, t.hour-2) <= latest < cutoff.hour
@@ -147,7 +163,7 @@ def control(doc):
     pair = data["j10"]
     info = data["newYear"]
     t = moment(data["issuedAt"])
-    if (pair["served"] is not False or doc["model"] != {**pair["twModel"], "newYearPolicy": POLICY}
+    if (pair["served"] is not False or doc["model"] != {**pair["twModel"], "newYearPolicy": info["policy"]}
             or data["newYearSha256"] != digest([data["longSha256"], info, doc["series"]])
             or doc["series"] != projected(t, pair["twSeries"], info)):
         raise ValueError("ny_comparison")
@@ -164,7 +180,7 @@ def verify_record(r):
     curves = r["curves"]
     if (r["targetDate"] != str(t.date()) or r["longServed"] is not False or r["policy"] != refit.POLICY
             or r["tracking"] != "applied" or r["versions"].get("J10W") != d0_long.POLICY
-            or "J10W" not in curves or r["versions"]["official"] != BASE + ":" + POLICY
+            or "J10W" not in curves or r["versions"]["official"] != BASE + ":" + info["policy"]
             or r["versions"]["auto"] != BASE
             or r["versions"]["TW"] != tw.POLICY or info["cutoff"] != r["inputCutoff"]
             or curves["TW"] != curves["auto"] or curves["official"] != projected(t, curves["TW"], info)
@@ -214,8 +230,10 @@ def history(out, t, cutoff, observed):
     if (not last or last != moment(current["d0Refit"]["issuedAt"])
             or current["series"] != curves["official"] or current["d0Refit"]["j10"]["twSeries"] != curves["TW"]):
         raise ValueError("ny_missing_prior")
-    losses = [abs(y-v["actual"])-abs(v["tw"]-v["actual"]) for _,(v,y) in sorted(previous.items())
-              if v["tw"] != y]
+    # Neither early target has a completed actual during the early window.
+    # Keep the original 08+ stop cohort and use TW (not the overlay) for support.
+    losses = [abs(y-v["actual"])-abs(v["tw"]-v["actual"]) for h,(v,y) in sorted(previous.items())
+              if h >= 8 and v["tw"] != y]
     halted |= must_stop(losses)
     end = max(observed)
     return [previous[h][0] for h in range(end-2, end+1)], halted, [round(v, 1) for v in losses[-3:]]
@@ -229,9 +247,11 @@ def decide(out, t, cutoff, obs, config, cache):
         raise ValueError("ny_observation_gap")
     support, halted, losses = history(out, t, moment(cutoff), obs)
     k = [] if halted else raw(t.date(), cache, config)
-    return dict(version=VERSION, policy=POLICY, artifact=ARTIFACT, issuedAt=t.isoformat(),
+    early = enabled(t.date()) and early_window(t) and os.getenv("TGEMS_NY_EARLY") == EARLY_ENABLE
+    policy = EARLY_POLICY if early else POLICY
+    return dict(version=VERSION, policy=policy, artifact=ARTIFACT, issuedAt=t.isoformat(),
                 cutoff=cutoff, lastObserved=last, support=support, halted=halted,
-                recentLossDeltaMw=losses, kRaw=[] if halted else [k[h] for h in targets(t)])
+                recentLossDeltaMw=losses, kRaw=[] if halted else [k[h] for h in targets(t, policy)])
 
 
 def diagnostic_rows(diagnostic, rows, changed):
@@ -268,9 +288,9 @@ def serve(out, result, diagnostic, cache, config, times, *, clock=lambda: dateti
         return result, diagnostic
     doc, diag = deepcopy((native, diagnostic))
     rows = projected(t, native["series"], info)
-    changed = [h for h in targets(t) if rows[h] != native["series"][h]]
+    changed = [h for h in targets(t, info["policy"]) if rows[h] != native["series"][h]]
     doc["series"] = rows
-    doc["model"] = {**doc["model"], "newYearPolicy": POLICY}
+    doc["model"] = {**doc["model"], "newYearPolicy": info["policy"]}
     doc["d0Refit"].update(newYear=info, newYearSha256=digest([data["longSha256"], info, rows]))
     points = list(map(tw.point, rows))
     doc["peak"] = peak_of_forecasts(points)

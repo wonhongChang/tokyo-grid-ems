@@ -192,8 +192,8 @@ def record(rb, out, native, snap, cfg, weather, times, forecaster=None, *, snaps
                 from . import d0_newyear
                 rows = curves["TW"]
                 add("auto", rows, versions["official"])
-                versions["official"] += ":" + d0_newyear.POLICY
                 r["newYear"] = native["d0Refit"]["newYear"]
+                versions["official"] += ":" + r["newYear"]["policy"]
                 d0_newyear.verify_record(r)
             else:
                 add("auto", rows, versions["official"])

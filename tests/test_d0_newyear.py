@@ -1,6 +1,7 @@
 """Safety contract for the two-date exception to the T+W holiday baseline."""
 from copy import deepcopy
 from datetime import date, datetime, timedelta
+import json
 import pytest
 
 from python.forecast import d0_long as jl, d0_newyear as ny, d0_refit as refit, d0_tracking as tw
@@ -78,6 +79,83 @@ def test_scope_is_non_recurring(monkeypatch):
     assert not ny.targets(datetime(2027, 1, 3, 11))
     assert list(ny.targets(datetime(2027, 1, 2, 18))) == [19]
     assert not ny.targets(datetime(2027, 1, 2, 19))
+
+
+@pytest.mark.parametrize("hour,first", [(4, 8), (5, 6), (6, 7), (7, 8), (8, 9)])
+def test_early_window_and_sealed_rollback(tmp_path, monkeypatch, hour, first):
+    _, doc, _, _, _, cache = make_day(tmp_path, monkeypatch, number=3)
+    t = datetime(2027, 1, 3, hour, 22, tzinfo=h1.JST)
+    obs = {i: 30000 for i in range(hour)}
+    support = [
+        dict(issuedAt=t.replace(hour=0).isoformat(), sealedAt=t.replace(hour=0, minute=23).isoformat(),
+             actual=30000, tw=30400, ledger="1"*64) for _ in range(3)
+    ]
+    monkeypatch.setattr(ny, "history", lambda *a: (support, False, []))
+    monkeypatch.setattr(ny, "raw", lambda *a: [24000.]*24)
+    base = doc["series"]
+
+    def decision():
+        info = ny.decide(tmp_path, t, t.isoformat(), obs, {}, cache)
+        return info, ny.projected(t, base, info)
+
+    monkeypatch.setenv("TGEMS_NY_EARLY", ny.EARLY_ENABLE)
+    info, new = decision()
+    assert info["policy"] == (ny.EARLY_POLICY if first < 8 else ny.POLICY)
+    assert [h for h in range(24) if new[h] != base[h]] == list(range(first, 12))
+    assert all(new[h]["forecastMw"] == pytest.approx(base[h]["forecastMw"]-200) for h in range(first, 12))
+    for switch in (None, "off", "", "1", "jan03-early-v2"):
+        if switch is None:
+            monkeypatch.delenv("TGEMS_NY_EARLY", raising=False)
+        else:
+            monkeypatch.setenv("TGEMS_NY_EARLY", switch)
+        old_info, old = decision()
+        assert old_info["policy"] == ny.POLICY
+        assert old[:8] == base[:8] and old[8:] == new[8:]
+        assert ny.projected(t, base, info) == new
+    monkeypatch.setenv("TGEMS_NY_EARLY", ny.EARLY_ENABLE)
+    monkeypatch.setenv("TGEMS_NY_E", "off")
+    assert not ny.enabled(t.date()) and decision()[0]["policy"] == ny.POLICY
+    with pytest.raises(ValueError):
+        ny.projected(t, base, {**info, "policy": "f"*64})
+    with pytest.raises(ValueError):
+        ny.projected(t, base, {**info, "kRaw": [24000., *info["kRaw"]]})
+
+
+@pytest.mark.parametrize("day,hour", [(2, 5), (3, 4), (3, 7), (4, 6)])
+def test_early_policy_rejects_other_origins(day, hour):
+    with pytest.raises(ValueError, match="ny_scope"):
+        ny.targets(datetime(2027, 1, day, hour), ny.EARLY_POLICY)
+
+
+def test_early_issues_cannot_latch_the_original_stop(tmp_path, monkeypatch):
+    t, doc, _, _, _, _ = make_day(tmp_path, monkeypatch, number=3)
+    t = t.replace(hour=5, minute=20)
+    _, path = valid_history(tmp_path, doc, t)
+    pub_path = tmp_path/"forecast"/f"{t.date()}.json"
+    pub = json.loads(pub_path.read_bytes())
+    block = sh.read(path)
+    r = block["record"]
+    info = dict(version=ny.VERSION, policy=ny.EARLY_POLICY, artifact=ny.ARTIFACT,
+                issuedAt=t.isoformat(), cutoff=t.isoformat(), lastObserved=4, halted=False,
+                recentLossDeltaMw=[], kRaw=[24000.]*6, support=[
+                    dict(issuedAt=t.replace(hour=0).isoformat(), sealedAt=t.replace(hour=0).isoformat(),
+                         ledger="1"*64, tw=31000, actual=30000) for _ in range(3)])
+    r.update(newYear=info, observations={str(i): 30000 for i in range(5)})
+    r["versions"].update(official=ny.BASE+":"+ny.EARLY_POLICY, J10W=jl.POLICY)
+    r["curves"]["official"] = ny.projected(t, r["curves"]["TW"], info)
+    pub["series"] = r["curves"]["official"]
+    pub["model"]["newYearPolicy"] = ny.EARLY_POLICY
+    pub["d0Refit"].update(newYear=info, newYearSha256=h1.digest(
+        [pub["d0Refit"]["longSha256"], info, pub["series"]]))
+    sh_fixture.put(pub_path, pub)
+    sh_fixture.put(path, dict(record=r, sha256=h1.digest(r)))
+    later = t.replace(hour=9)
+    support, stopped, losses = ny.history(tmp_path, later, later, {h: 40000 for h in range(9)})
+    assert losses == [500.] and not stopped  # 08 only, not 06/07/08
+    assert [v["tw"] for v in support] == [r["curves"]["TW"][h]["forecastMw"] for h in (6, 7, 8)]
+    r["versions"]["official"] = ny.BASE+":"+ny.POLICY
+    with pytest.raises(ValueError):
+        ny.verify_record(r)
 
 
 @pytest.mark.parametrize("base,k,vote,expected", [
